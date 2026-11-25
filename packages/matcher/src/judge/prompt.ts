@@ -18,6 +18,7 @@ A candidate only fits when all of these hold:
 - Same size, when the shopper gives one. Treat sizes within a few percent as equal (454 g = 1 lb). A multipack is not the single item.
 - Shopper notes override everything else.
 
+Store names are often abbreviated or truncated ("Gorgonz" is Gorgonzola, "Tpaste" is toothpaste); read them generously when deciding what a product is, but strictly when deciding whether it fits.
 If the shopper gave no size and several sizes of the same product exist, answer "choose" and list them all.
 When unsure whether a candidate fits, leave it out of match_refs and list it as an alternative. Calling a substitute "exact" is the worst possible mistake; asking the shopper to choose is cheap.
 Use only refs from the list. In "reason", write one or two plain sentences the shopper will read, naming what matched or what was different. Refer to products by name, never by ref.`;

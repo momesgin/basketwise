@@ -37,20 +37,22 @@ function cell(r: MatchResult | undefined, err: StoreError | undefined): string {
   if (r.verdict === "exact") return `✅ ${money(r.matches[0]!.price)}`;
   if (r.verdict === "choose") {
     const min = Math.min(...r.matches.map((p) => p.price));
-    return `🔀 ${r.matches.length} options, from ${money(min)}`;
+    return `🔀 ${r.matches.length} ${r.matches.length === 1 ? "option" : "options"}, from ${money(min)}`;
   }
   if (r.verdict === "alternatives") return `≈ ${r.alternatives.length} close, none exact`;
   return "❌";
 }
 
-/** Cheapest store per item, counting only exact matches (or the cheapest option the shopper could pick). */
+/**
+ * Cheapest store per item, counting only exact matches. A "choose" result
+ * isn't priced: until the shopper picks, comparing options of different
+ * sizes or variants across stores would be comparing different products.
+ */
 function cheapest(results: MatchResult[], itemId: string) {
-  let best: { store: StoreId; product: Product; needsPick: boolean } | null = null;
-  for (const r of results.filter((x) => x.item.id === itemId)) {
-    if (r.verdict !== "exact" && r.verdict !== "choose") continue;
-    for (const p of r.matches) {
-      if (!best || p.price < best.product.price) best = { store: r.store, product: p, needsPick: r.verdict === "choose" };
-    }
+  let best: { store: StoreId; product: Product } | null = null;
+  for (const r of results.filter((x) => x.item.id === itemId && x.verdict === "exact")) {
+    const p = r.matches[0]!;
+    if (!best || p.price < best.product.price) best = { store: r.store, product: p };
   }
   return best;
 }
@@ -74,6 +76,7 @@ export function renderMarkdown(run: TryListRun): string {
   let total = 0;
   let missing = 0;
   let unknown = 0;
+  let pick = 0;
   for (const item of items) {
     const cells = run.stores.map((s) =>
       cell(
@@ -86,7 +89,10 @@ export function renderMarkdown(run: TryListRun): string {
     let bestCell: string;
     if (best) {
       total += best.product.price;
-      bestCell = `${storeName(best.store)} ${money(best.product.price)}${best.needsPick ? " (if you pick it)" : ""}${errored ? ", other stores errored" : ""}`;
+      bestCell = `${storeName(best.store)} ${money(best.product.price)}${errored ? ", other stores errored" : ""}`;
+    } else if (run.results.some((r) => r.item.id === item.id && r.verdict === "choose")) {
+      pick++;
+      bestCell = "pick a product first";
     } else if (errored) {
       unknown++;
       bestCell = "unknown (store error)";
@@ -97,8 +103,9 @@ export function renderMarkdown(run: TryListRun): string {
     out.push(`| ${item.text} | ${cells.join(" | ")} | ${bestCell} |`);
   }
   out.push("");
-  const found = items.length - missing - unknown;
+  const found = items.length - missing - unknown - pick;
   const notes = [
+    pick ? `${pick} waiting for you to pick a product` : null,
     missing ? `${missing} not found exactly anywhere` : null,
     unknown ? `${unknown} unknown because a store errored` : null,
   ].filter(Boolean);

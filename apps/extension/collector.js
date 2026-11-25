@@ -40,6 +40,7 @@ async function storeTab(origin) {
   const tab = open ?? (await chrome.tabs.create({ url: `${origin}/`, active: false }));
   tabs.set(origin, tab.id);
   await waitForLoad(tab.id);
+  if (!open) await sleep(4000); // first visit: let the store's own scripts finish setting up
   return tab.id;
 }
 
@@ -80,11 +81,16 @@ async function runTask(task) {
     });
     return frame?.result ?? { ok: false, status: 0, error: "no result from the page" };
   };
+  // A store tab opened moments ago may still be settling (cookies, the site's
+  // own bot check). Retry with growing pauses, reloading the tab once.
   let result = await exec();
-  if (!result.ok && result.status !== 403) {
-    // The store tab may still have been settling (cookies, bot check). Reload once and retry.
-    await chrome.tabs.reload(tabId);
-    await waitForLoad(tabId);
+  for (let attempt = 1; attempt <= 3 && !result.ok && result.status !== 403; attempt++) {
+    log(`retrying ${new URL(task.origin).hostname} (${result.error})`);
+    if (attempt === 2) {
+      await chrome.tabs.reload(tabId);
+      await waitForLoad(tabId);
+    }
+    await sleep(3000 * attempt);
     result = await exec();
   }
   return { id: task.id, ...result };
