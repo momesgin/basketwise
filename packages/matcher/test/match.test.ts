@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { StoreAdapter } from "@app/adapters";
 import type { ListItem, Product } from "@app/shared";
-import { applyGuards, matchItemAtStore, RulesJudge, scoreCandidates, shortlist, type Judge } from "../src/index.ts";
+import { applyGuards, matchItemAtStore, rankAlternatives, RulesJudge, scoreCandidates, shortlist, type Judge } from "../src/index.ts";
 import { product } from "./helpers.ts";
 
 const lavazza: ListItem = { id: "lavazza", text: "Lavazza Qualità Rossa ground coffee 250g", brand: "Lavazza" };
@@ -82,5 +82,21 @@ describe("matchItemAtStore", () => {
     const r = await matchItemAtStore(lavazza, fakeStore(shelf), new RulesJudge());
     expect(r.verdict).toBe("choose");
     expect(r.matches.map((p) => p.price)).toEqual([11.49]);
+  });
+});
+
+describe("rankAlternatives", () => {
+  it("puts the searched-for product ahead of things that only share a describing word", () => {
+    const item: ListItem = { id: "w", text: "Walnuts in the shell" };
+    const cands = scoreCandidates(item, [
+      product("Western Family Sea Salted Pistachios in Shell", 9.99),
+      product("Western Family Walnut Halves", 7.99),
+      product("Kirkland Walnut Pieces", 6.99),
+      product("Planters Walnuts Chopped", 5.99),
+    ]);
+    const pistachio = cands.find((c) => c.product.name.includes("Pistachios"))!;
+    const halves = cands.find((c) => c.product.name.includes("Halves"))!;
+    const ranked = rankAlternatives(item, cands, [pistachio, halves]);
+    expect(ranked[0]!.product.name).toContain("Walnut Halves");
   });
 });

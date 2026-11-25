@@ -13,6 +13,30 @@ function hasEveryWord(item: ListItem, p: Product): boolean {
   return tokens(stripSize(item.text)).every((w) => FILLER.has(w) || have.has(normalize(w)));
 }
 
+const singular = (w: string) => (w.length > 3 && w.endsWith("s") ? w.slice(0, -1) : w);
+const productWords = (p: Product) =>
+  new Set(tokens(`${p.brand ?? ""} ${p.name} ${p.category ?? ""}`).map(singular));
+
+/**
+ * Orders alternatives by how much of the item they share, weighting each item
+ * word by how many of the store's results contain it. The word most results
+ * share is what the search was about ("walnut"), so "Walnut Halves" ranks above
+ * "Pistachios in Shell" for "walnuts in the shell". Ties keep the judge's order.
+ */
+export function rankAlternatives(item: ListItem, cands: Candidate[], alts: Candidate[]): Candidate[] {
+  const want = [...new Set(tokens(stripSize(item.text)).filter((w) => !FILLER.has(w)).map(singular))];
+  const sets = new Map(cands.map((c) => [c, productWords(c.product)]));
+  const weight = new Map(want.map((w) => [w, cands.filter((c) => sets.get(c)!.has(w)).length / (cands.length || 1)]));
+  const score = (c: Candidate) => {
+    const have = sets.get(c) ?? productWords(c.product);
+    return want.reduce((n, w) => n + (have.has(w) ? weight.get(w)! : 0), 0);
+  };
+  return alts
+    .map((c, i) => ({ c, i, s: score(c) }))
+    .sort((a, b) => b.s - a.s || a.i - b.i)
+    .map((x) => x.c);
+}
+
 export interface MatchOptions {
   /** Max searches per item per store */
   maxQueries?: number;
@@ -64,7 +88,8 @@ export function applyGuards(
     verdict = alternatives.length ? "alternatives" : "not_found";
   }
   if (verdict === "alternatives" && alternatives.length === 0) verdict = "not_found";
-  return { verdict, matches, alternatives: alternatives.slice(0, 5), warnings };
+  const ranked = rankAlternatives(item, cands, alternatives);
+  return { verdict, matches, alternatives: ranked.slice(0, 5), warnings };
 }
 
 export async function matchItemAtStore(
