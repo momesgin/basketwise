@@ -18,20 +18,23 @@ web (Vue PWA) ──► api (Fastify) ──► Postgres ◄── collector (yo
 4. **Safety net in code**: a product with the wrong brand or the wrong stated size is never offered as a match, whatever the judge says. It's moved to alternatives and logged.
 5. **You confirm**: the app pre-selects nothing silently. A confirmed match is remembered, so pricing that item again is a lookup.
 
-The collector runs on your own machine because store sites tend to block cloud servers, and two of them (PC Express) only answer a real browser.
+Store sites refuse automated clients (Save-On's data service sits behind a Cloudflare bot check; PC Express returns "Access Denied" even to a scripted Chrome), but they serve an ordinary browser. So the collector never contacts a store itself. It hands each search to the **Basketwise Chrome extension** (`apps/extension`), which runs it inside a normal tab of that store in your own Chrome, one at a time, and passes the response back over `127.0.0.1`.
 
 ## Run it locally (free)
 
-You need Node 22+, pnpm, Docker (for Postgres) and Google Chrome (or run `pnpm exec playwright install chromium`).
+You need Node 22+, pnpm, Google Chrome, and Docker (only for the full app's Postgres).
 
 ```bash
 pnpm install
 cp .env.example .env
 
+# Once: load the extension. chrome://extensions -> Developer mode -> Load unpacked -> apps/extension
+# Then click the Basketwise icon in Chrome and leave its collector tab open.
+
 # Try your list against the stores. Needs no database.
 pnpm try-list                          # data/test-list.json -> reports/try-list-*.md
-pnpm try-list --only lavazza --headed  # one item, and watch the browser work
-pnpm search saveon "lavazza rossa"     # raw adapter output
+pnpm try-list --only lavazza           # one item
+pnpm store-search saveon "lavazza rossa"     # raw adapter output
 
 # The full app
 pnpm db:up && pnpm db:migrate
@@ -57,10 +60,11 @@ Nothing is tied to one city. A location is a postal code plus each retailer's st
 | Path | What |
 |---|---|
 | `packages/shared` | Types (`Product`, `ListItem`, `MatchResult`), size parsing, locations, app name |
-| `packages/adapters` | One adapter per store, all with `search(query)`. Save-On: JSON over fetch. PC Express: Playwright reads the search page's data |
+| `packages/adapters` | One adapter per store, all with `search(query)`, plus the local bridge to the extension |
 | `packages/matcher` | Query building, candidate scoring, the judges, and the code-level guards |
 | `packages/db` | Plain-SQL migrations and small query helpers (postgres.js) |
-| `apps/collector` | `try-list` and `search` CLIs, plus the queue worker |
+| `apps/collector` | `try-list` and `store-search` CLIs, plus the queue worker |
+| `apps/extension` | Chrome extension that runs store searches in your own browser (no build step) |
 | `apps/api` | Fastify API: queue a match, read it, confirm a product |
 | `apps/web` | Vue 3 + Vite PWA: type an item, confirm the exact product per store |
 | `data/test-list.json` | The test list the matcher must get right |

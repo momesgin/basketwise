@@ -11,6 +11,7 @@ import { connect, createUserItem, saveMatch, saveProducts, upsertStoreLocation }
 import { createJudge, matchItemAtStore } from "@app/matcher";
 import { resolveLocation, type ListItem, type MatchResult, type Product, type StoreId } from "@app/shared";
 import { PgBoss } from "pg-boss";
+import { openTransport } from "./transport.ts";
 
 export const MATCH_QUEUE = "match-item";
 
@@ -32,7 +33,8 @@ const location = resolveLocation();
 const judge = createJudge();
 const defaultStores = (process.env.STORES ?? "saveon,superstore").split(",") as StoreId[];
 // One set of adapters for the worker's lifetime, so the browser profile stays warm.
-const adapters = createAdapters(defaultStores, location, { headless: process.env.PCX_HEADLESS !== "false" });
+const transport = await openTransport();
+const adapters = createAdapters(defaultStores, location, transport.adapterOpts);
 
 type SlimProduct = Omit<Product, "raw"> & { id: number };
 type SlimResult = Omit<MatchResult, "matches" | "alternatives"> & { matches: SlimProduct[]; alternatives: SlimProduct[] };
@@ -64,6 +66,7 @@ console.log(`collector ready: ${adapters.map((a) => a.info.name).join(", ")} nea
 const shutdown = async () => {
   await boss.stop();
   await Promise.all(adapters.map((a) => a.close()));
+  await transport.close();
   await sql.end();
   process.exit(0);
 };

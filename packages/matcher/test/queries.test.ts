@@ -14,7 +14,7 @@ describe("buildQueries", () => {
     expect(q).toEqual(["walnuts in shell", "inshell walnuts", "walnuts", "walnuts in the shell"]);
   });
 
-  it("drops the percent sign that some store searches choke on", () => {
-    expect(buildQueries({ id: "x", text: "A2 2% milk", brand: "a2" })[0]).toBe("a2 2 milk");
+  it("keeps fat % in the full search and builds a brand + word search", () => {
+    expect(buildQueries({ id: "x", text: "A2 2% milk", brand: "a2" })).toEqual(["a2 2% milk", "a2 milk", "a2"]);
   });
 });

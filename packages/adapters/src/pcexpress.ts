@@ -1,15 +1,17 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { parseSize, APP_SLUG, type Product, type StoreId, type StoreInfo } from "@app/shared";
+import type { ExtensionBridge } from "./bridge.ts";
 import { StoreBlockedError, type StoreAdapter } from "./types.ts";
 
 /**
  * PC Express sites (Real Canadian Superstore, Loblaws, No Frills...). The
  * search page embeds its product data in a __NEXT_DATA__ script, but the site
- * sits behind bot protection that answers plain HTTP clients with a JavaScript
- * challenge page. So we use a real browser (Playwright) with a persistent
- * profile on the user's machine: it loads the page like a normal visitor would,
- * and we read the data the page already contains.
+ * sits behind bot protection: plain HTTP clients get a challenge page, and
+ * automated browsers (Playwright, even headed) get "Access Denied". So by
+ * default the page is fetched inside a normal tab of the user's own Chrome
+ * through the Basketwise extension (bridge), and we read the data the page
+ * already contains. Without a bridge, Playwright is used (likely blocked).
  *
  * We do not solve CAPTCHAs or hide automation. If the site shows a challenge
  * we can't pass as a normal browser, we report the store as blocked.
@@ -101,6 +103,7 @@ export function tilesFromNextData(nextData: unknown): PcxTile[] {
 type Browser = import("playwright").BrowserContext;
 
 export interface PcxOptions {
+  bridge?: ExtensionBridge;
   headless?: boolean;
   /** Where the browser profile lives so cookies survive between runs */
   profileDir?: string;
@@ -138,10 +141,33 @@ export class PcExpressAdapter implements StoreAdapter {
   }
 
   async search(query: string, opts: { limit?: number } = {}): Promise<Product[]> {
+    const url = `${this.site.origin}/en/search?search-bar=${encodeURIComponent(query)}&storeId=${this.info.locationId}`;
+    const nextData = this.opts.bridge ? await this.viaBridge(this.opts.bridge, url) : await this.viaPlaywright(url);
+    const fetchedAt = new Date().toISOString();
+    return tilesFromNextData(nextData)
+      .map((t) => pcxTileToProduct(this.site, t, fetchedAt))
+      .filter((p): p is Product => p !== null)
+      .slice(0, opts.limit ?? 30);
+  }
+
+  private async viaBridge(bridge: ExtensionBridge, url: string): Promise<unknown> {
+    const r = await bridge.run({ kind: "next-data", origin: this.site.origin, url });
+    if (r.status === 403 || r.status === 429) throw new StoreBlockedError(this.site.name, `HTTP ${r.status} in the browser`);
+    if (!r.ok || r.body == null) {
+      throw new Error(`${this.site.name} search failed in the browser: ${r.error ?? `HTTP ${r.status}`}`);
+    }
+    return r.body;
+  }
+
+  private async viaPlaywright(url: string): Promise<unknown> {
     const ctx = await this.context();
     const page = ctx.pages()[0] ?? (await ctx.newPage());
-    const url = `${this.site.origin}/en/search?search-bar=${encodeURIComponent(query)}&storeId=${this.info.locationId}`;
-    await page.goto(url, { waitUntil: "domcontentloaded", timeout: 45_000 });
+    const res = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 45_000 });
+    // An edge "Access Denied" is a refusal, not a challenge to wait out: say so at once.
+    if (res && (res.status() === 403 || res.status() === 429)) {
+      const title = await page.title().catch(() => "");
+      throw new StoreBlockedError(this.site.name, `HTTP ${res.status()}${title ? ` (${title})` : ""}`);
+    }
     // The first visit may run the site's bot check, which reloads into the real page.
     const raw = await page
       .waitForSelector("#__NEXT_DATA__", { state: "attached", timeout: 30_000 })
@@ -150,11 +176,7 @@ export class PcExpressAdapter implements StoreAdapter {
     if (!raw) {
       throw new StoreBlockedError(this.site.name, "the search page never loaded its product data (bot check?)");
     }
-    const fetchedAt = new Date().toISOString();
-    return tilesFromNextData(JSON.parse(raw))
-      .map((t) => pcxTileToProduct(this.site, t, fetchedAt))
-      .filter((p): p is Product => p !== null)
-      .slice(0, opts.limit ?? 30);
+    return JSON.parse(raw) as unknown;
   }
 
   async close(): Promise<void> {

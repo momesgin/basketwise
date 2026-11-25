@@ -11,7 +11,8 @@ Made in this milestone. Each is easy to change, so push back on any of them:
 
 | Choice | Why | Alternative |
 |---|---|---|
-| PC Express (Superstore/Loblaws) via Playwright with a persistent profile | Plain `fetch` gets a bot-check page; a real browser loads normally. Slower (~2–4 s per search) | Find a JSON endpoint the site's own app calls, if one opens up |
+| Store requests run in Mo's own Chrome through an extension (decided by Mo, 2026-11-25) | First live run: Save-On's gateway answered plain fetch with a Cloudflare challenge, and PC Express returned "Access Denied" to Playwright Chrome, even headed. An ordinary browser session got real data from both. Reading pages the user could open anyway is also the lowest terms-of-service risk | Paid data service (Apify, ~US$45 per 1,000 searches); `COLLECT_VIA=direct` stays for testing |
+| Extension talks to a local bridge (127.0.0.1:3002), long-polling for tasks | Matching, the judge and the database stay in Node; the extension only fetches. Only chrome-extension:// origins with an `x-basketwise` header are accepted | Native messaging (needs an installed host manifest) |
 | Judge default `claude-cli` | Free to test on an existing Claude subscription | `anthropic` (API, Haiku) once hosted; `none` for no LLM |
 | Judge verdicts: `exact` / `choose` / `alternatives` / `not_found` | "Sensodyne Pronamel" is several products; `choose` makes the user pick once instead of the model guessing | — |
 | Brand and size guards in code after the judge | A model mistake can't put a wrong-size or wrong-brand item in the basket | — |

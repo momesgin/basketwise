@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "Basketwise collector",
+  "version": "0.1.0",
+  "description": "Runs Basketwise's store searches inside your own browser, one at a time, like you browsing the store.",
+  "permissions": ["scripting", "tabs"],
+  "host_permissions": [
+    "https://www.saveonfoods.com/*",
+    "https://storefrontgateway.saveonfoods.com/*",
+    "https://www.realcanadiansuperstore.ca/*",
+    "https://www.loblaws.ca/*",
+    "http://127.0.0.1/*"
+  ],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "Open the Basketwise collector" },
+  "icons": { "128": "icon.png" }
+}

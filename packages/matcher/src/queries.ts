@@ -6,7 +6,7 @@ import { normalize, stripSize, tokens, type ListItem } from "@app/shared";
  * few phrasings per item and merge the results, rather than trusting one search.
  */
 export function buildQueries(item: ListItem, max = 3): string[] {
-  const base = normalize(stripSize(item.text)).replace(/%/g, " ").replace(/\s+/g, " ").trim();
+  const base = normalize(stripSize(item.text));
   const brand = item.brand ? normalize(item.brand) : null;
   const words = tokens(base);
   const nonBrand = brand ? words.filter((w) => !brand.split(" ").includes(w)) : words;
@@ -22,7 +22,8 @@ export function buildQueries(item: ListItem, max = 3): string[] {
   // Drop the first non-brand word ("lavazza qualita rossa ground" -> "lavazza rossa ground")
   if (nonBrand.length >= 3) add([brand, ...nonBrand.slice(1)].filter(Boolean).join(" "));
   // Brand plus the most specific word, which often reaches products the full phrase misses
-  if (brand && nonBrand.length > 0) add(`${brand} ${nonBrand[0]}`);
+  const keyword = nonBrand.find((w) => /^[a-z]{3,}$/.test(w));
+  if (brand && keyword) add(`${brand} ${keyword}`);
   if (brand) add(brand);
   // Hand-written searches come first and always run, plus the item text itself.
   return out.slice(0, Math.max(max, (item.searches?.length ?? 0) + 1));

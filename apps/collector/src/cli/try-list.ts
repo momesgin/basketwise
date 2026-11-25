@@ -15,6 +15,7 @@ import { createAdapters, SUPPORTED_STORES } from "@app/adapters";
 import { createJudge, matchItemAtStore } from "@app/matcher";
 import { resolveLocation, type ListItem, type MatchResult, type StoreId } from "@app/shared";
 import { renderMarkdown, type StoreError, type TryListRun } from "../report.ts";
+import { openTransport } from "../transport.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 
@@ -38,8 +39,8 @@ const items = only ? list.items.filter((i) => only.includes(i.id)) : list.items;
 
 const location = resolveLocation();
 const judge = createJudge();
-const headless = values.headed ? false : process.env.PCX_HEADLESS !== "false";
-const adapters = createAdapters(stores, location, { headless });
+const transport = await openTransport({ headed: values.headed });
+const adapters = createAdapters(stores, location, transport.adapterOpts);
 
 const run: TryListRun = {
   startedAt: new Date().toISOString(),
@@ -75,6 +76,7 @@ await Promise.all(
   }),
 );
 
+await transport.close();
 run.finishedAt = new Date().toISOString();
 await mkdir(values.out!, { recursive: true });
 const stamp = run.startedAt.replace(/[:.]/g, "-").slice(0, 19);

@@ -11,7 +11,7 @@
     "test": "vitest run",
     "db:up": "docker compose up -d db",
     "db:migrate": "pnpm --filter @app/db migrate",
-    "search": "pnpm --filter @app/collector search",
+    "store-search": "pnpm --filter @app/collector store-search",
     "try-list": "pnpm --filter @app/collector try-list",
     "collector": "pnpm --filter @app/collector start",
     "api": "pnpm --filter @app/api dev",

@@ -73,6 +73,7 @@ export function renderMarkdown(run: TryListRun): string {
   out.push(`|---|${run.stores.map(() => "---").join("|")}|---|`);
   let total = 0;
   let missing = 0;
+  let unknown = 0;
   for (const item of items) {
     const cells = run.stores.map((s) =>
       cell(
@@ -81,13 +82,27 @@ export function renderMarkdown(run: TryListRun): string {
       ),
     );
     const best = cheapest(run.results, item.id);
-    if (best) total += best.product.price;
-    else missing++;
-    const bestCell = best ? `${storeName(best.store)} ${money(best.product.price)}${best.needsPick ? " (if you pick it)" : ""}` : "not found online";
+    const errored = run.errors.some((e) => e.itemId === item.id);
+    let bestCell: string;
+    if (best) {
+      total += best.product.price;
+      bestCell = `${storeName(best.store)} ${money(best.product.price)}${best.needsPick ? " (if you pick it)" : ""}${errored ? ", other stores errored" : ""}`;
+    } else if (errored) {
+      unknown++;
+      bestCell = "unknown (store error)";
+    } else {
+      missing++;
+      bestCell = "not found online";
+    }
     out.push(`| ${item.text} | ${cells.join(" | ")} | ${bestCell} |`);
   }
   out.push("");
-  out.push(`Cheapest split basket: **${money(total)}** for ${items.length - missing} of ${items.length} items${missing ? ` (${missing} not found exactly anywhere)` : ""}. Before delivery fees.`);
+  const found = items.length - missing - unknown;
+  const notes = [
+    missing ? `${missing} not found exactly anywhere` : null,
+    unknown ? `${unknown} unknown because a store errored` : null,
+  ].filter(Boolean);
+  out.push(`Cheapest split basket: **${money(total)}** for ${found} of ${items.length} items${notes.length ? ` (${notes.join("; ")})` : ""}. Before delivery fees.`);
   out.push("");
 
   out.push("## Details");

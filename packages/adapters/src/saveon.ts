@@ -1,9 +1,12 @@
 import { parseSize, type Product, type StoreInfo } from "@app/shared";
+import type { ExtensionBridge } from "./bridge.ts";
 import { StoreBlockedError, type StoreAdapter } from "./types.ts";
 
 /**
  * Save-On-Foods. Its website calls a public JSON "storefront gateway" per store,
- * so a plain HTTPS fetch works; no browser or login needed.
+ * The gateway now sits behind a Cloudflare bot check, so by default the fetch
+ * runs inside a saveonfoods.com tab through the Chrome extension (bridge).
+ * Without a bridge it falls back to a plain fetch, which may get HTTP 403.
  *   GET https://storefrontgateway.saveonfoods.com/api/stores/{storeId}/search?q=...&take=N
  */
 const BASE = "https://storefrontgateway.saveonfoods.com/api";
@@ -71,18 +74,33 @@ export function saveOnItemToProduct(
 export class SaveOnAdapter implements StoreAdapter {
   info: StoreInfo;
 
-  constructor(storeId: string, locationName?: string) {
+  constructor(
+    storeId: string,
+    locationName?: string,
+    private bridge?: ExtensionBridge,
+  ) {
     this.info = { id: "saveon", name: "Save-On-Foods", locationId: storeId, locationName };
+  }
+
+  private async getJson(url: string): Promise<{ items?: SaveOnItem[] }> {
+    if (this.bridge) {
+      const r = await this.bridge.run({ kind: "json", origin: "https://www.saveonfoods.com", url });
+      if (r.status === 403 || r.status === 429) throw new StoreBlockedError("Save-On", `HTTP ${r.status} in the browser`);
+      if (!r.ok) throw new Error(`Save-On search failed in the browser: ${r.error ?? `HTTP ${r.status}`}`);
+      return r.body as { items?: SaveOnItem[] };
+    }
+    const res = await fetch(url, { headers: { accept: "application/json" } });
+    if (res.status === 403 || res.status === 429) {
+      const challenge = res.headers.get("cf-mitigated") === "challenge" ? " (Cloudflare bot check)" : "";
+      throw new StoreBlockedError("Save-On", `HTTP ${res.status}${challenge}`);
+    }
+    if (!res.ok) throw new Error(`Save-On search failed: HTTP ${res.status}`);
+    return (await res.json()) as { items?: SaveOnItem[] };
   }
 
   async search(query: string, opts: { limit?: number } = {}): Promise<Product[]> {
     const url = `${BASE}/stores/${this.info.locationId}/search?q=${encodeURIComponent(query)}&take=${opts.limit ?? 30}`;
-    const res = await fetch(url, { headers: { accept: "application/json" } });
-    if (res.status === 403 || res.status === 429) {
-      throw new StoreBlockedError("Save-On", `HTTP ${res.status}`);
-    }
-    if (!res.ok) throw new Error(`Save-On search failed: HTTP ${res.status}`);
-    const body = (await res.json()) as { items?: SaveOnItem[] };
+    const body = await this.getJson(url);
     const fetchedAt = new Date().toISOString();
     return (body.items ?? [])
       .filter((it) => it.isValid !== false)

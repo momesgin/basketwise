@@ -2,12 +2,13 @@
  * Search one store and print what its adapter returns. Handy for checking an
  * adapter still works after a store changes its site.
  *
- *   pnpm search saveon "lavazza rossa"
- *   pnpm search superstore "a2 milk" --headed
+ *   pnpm store-search saveon "lavazza rossa"
+ *   pnpm store-search superstore "a2 milk" --headed
  */
 import { parseArgs } from "node:util";
 import { createAdapters, SUPPORTED_STORES } from "@app/adapters";
 import { formatSize, resolveLocation, type StoreId } from "@app/shared";
+import { openTransport } from "../transport.ts";
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -15,11 +16,12 @@ const { positionals, values } = parseArgs({
 });
 const [store, ...words] = positionals;
 if (!store || !SUPPORTED_STORES.includes(store as StoreId) || words.length === 0) {
-  console.error(`Usage: pnpm search <${SUPPORTED_STORES.join("|")}> <query> [--headed]`);
+  console.error(`Usage: pnpm store-search <${SUPPORTED_STORES.join("|")}> <query> [--headed]`);
   process.exit(1);
 }
 
-const [adapter] = createAdapters([store as StoreId], resolveLocation(), { headless: !values.headed });
+const transport = await openTransport({ headed: values.headed });
+const [adapter] = createAdapters([store as StoreId], resolveLocation(), transport.adapterOpts);
 if (!adapter) throw new Error(`No ${store} store configured for this location`);
 try {
   const products = await adapter.search(words.join(" "), { limit: Number(values.limit) });
@@ -31,4 +33,5 @@ try {
   console.log(`\n${products.length} products from ${adapter.info.name} (${adapter.info.locationName ?? adapter.info.locationId})`);
 } finally {
   await adapter.close();
+  await transport.close();
 }

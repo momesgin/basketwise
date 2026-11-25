@@ -6,7 +6,7 @@
   "description": "Runs store adapters. Meant to run on a home machine, where store sites answer normally.",
   "scripts": {
     "typecheck": "tsc -p .",
-    "search": "tsx --env-file-if-exists=../../.env src/cli/search.ts",
+    "store-search": "tsx --env-file-if-exists=../../.env src/cli/search.ts",
     "try-list": "tsx --env-file-if-exists=../../.env src/cli/try-list.ts",
     "start": "tsx --env-file-if-exists=../../.env src/worker.ts"
   },
