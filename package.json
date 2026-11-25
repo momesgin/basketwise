@@ -1,0 +1,26 @@
+{
+  "name": "basketwise",
+  "private": true,
+  "description": "Find the cheapest exact-match grocery basket across online grocery stores.",
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "vitest run",
+    "db:up": "docker compose up -d db",
+    "db:migrate": "pnpm --filter @app/db migrate",
+    "search": "pnpm --filter @app/collector search",
+    "try-list": "pnpm --filter @app/collector try-list",
+    "collector": "pnpm --filter @app/collector start",
+    "api": "pnpm --filter @app/api dev",
+    "web": "pnpm --filter @app/web dev"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.0"
+  }
+}

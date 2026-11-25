@@ -1,0 +1,26 @@
+# Design decisions
+
+Decided with Mo on 2026-11-25 (see the architecture proposal doc):
+
+- **Collection**: search each store on demand and cache the results, not a full catalogue crawl.
+- **Matching**: store search, then parse brand and size, then a Claude judge, then the user confirms. Never substitute silently.
+- **Stack**: TypeScript pnpm monorepo. Fastify API, separate collector worker, Postgres, Vue 3 + Vite PWA.
+- **Hosting**: the collector runs on Mo's Mac, and everything runs locally for free while testing.
+
+Made in this milestone. Each is easy to change, so push back on any of them:
+
+| Choice | Why | Alternative |
+|---|---|---|
+| PC Express (Superstore/Loblaws) via Playwright with a persistent profile | Plain `fetch` gets a bot-check page; a real browser loads normally. Slower (~2–4 s per search) | Find a JSON endpoint the site's own app calls, if one opens up |
+| Judge default `claude-cli` | Free to test on an existing Claude subscription | `anthropic` (API, Haiku) once hosted; `none` for no LLM |
+| Judge verdicts: `exact` / `choose` / `alternatives` / `not_found` | "Sensodyne Pronamel" is several products; `choose` makes the user pick once instead of the model guessing | — |
+| Brand and size guards in code after the judge | A model mistake can't put a wrong-size or wrong-brand item in the basket | — |
+| Plain SQL migrations + postgres.js | Small and readable, no ORM to learn | Drizzle or Kysely if typed queries become worth it |
+| pg-boss for the job queue | Runs on Postgres, so there's no Redis to host | BullMQ + Redis |
+| Location = postal code + per-retailer store ids in a config file | Not tied to Vancouver | Look stores up from a postal code (Save-On has a nearby-stores endpoint) |
+
+Open questions for later:
+
+- Should a confirmed match at one store seed matching at the others (same UPC, or same brand and size)?
+- Delivery fees and minimums per store for the basket optimizer.
+- Next adapters: T&T (GraphQL), Costco (rendered page), Walmart (paid data service).

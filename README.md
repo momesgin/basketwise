@@ -1,3 +1,72 @@
 # Basketwise
 
-Find the cheapest exact-match grocery basket across your local online stores.
+Find the cheapest way to buy **exactly** what's on your grocery list across the online stores near you. It never swaps in a substitute without asking. When a store doesn't have the exact item, Basketwise says so.
+
+Status: first milestone. Save-On-Foods and Real Canadian Superstore adapters, the matcher, and a test run of a real list. Loblaws already works through the Superstore adapter (same PC Express platform).
+
+## How it works
+
+```
+web (Vue PWA) ──► api (Fastify) ──► Postgres ◄── collector (your machine)
+                    │  queue (pg-boss)  ▲            ├─ store adapters
+                    └───────────────────┘            └─ matcher ─► judge (Claude)
+```
+
+1. **Search**: each store adapter queries the store's own search with a few phrasings per item (store search engines are fussy).
+2. **Parse and score**: brand and size are parsed from each result (`250 g`, `4 x 115 ml`, `1 lb` ≈ `454 g`).
+3. **Judge**: Claude reads the list item and the top ~12 results. It answers `exact` (one product), `choose` (several fit, so you pick), `alternatives` (close but not the same), or `not_found`.
+4. **Safety net in code**: a product with the wrong brand or the wrong stated size is never offered as a match, whatever the judge says. It's moved to alternatives and logged.
+5. **You confirm**: the app pre-selects nothing silently. A confirmed match is remembered, so pricing that item again is a lookup.
+
+The collector runs on your own machine because store sites tend to block cloud servers, and two of them (PC Express) only answer a real browser.
+
+## Run it locally (free)
+
+You need Node 22+, pnpm, Docker (for Postgres) and Google Chrome (or run `pnpm exec playwright install chromium`).
+
+```bash
+pnpm install
+cp .env.example .env
+
+# Try your list against the stores. Needs no database.
+pnpm try-list                          # data/test-list.json -> reports/try-list-*.md
+pnpm try-list --only lavazza --headed  # one item, and watch the browser work
+pnpm search saveon "lavazza rossa"     # raw adapter output
+
+# The full app
+pnpm db:up && pnpm db:migrate
+pnpm collector    # terminal 1: does the store searches
+pnpm api          # terminal 2: http://127.0.0.1:3001
+pnpm web          # terminal 3: http://localhost:5173
+```
+
+### The judge, and what it costs
+
+| `JUDGE=` | What it uses | Cost |
+|---|---|---|
+| `claude-cli` (default) | The `claude` CLI (Claude Code) on your machine | Covered by your Claude subscription, no API key |
+| `anthropic` | Claude API, `JUDGE_MODEL` (default `claude-haiku-5-5`) | A small fraction of a cent per new item; needs `ANTHROPIC_API_KEY` |
+| `none` | Word, brand and size rules only | Free; never claims an exact match, so you confirm every item |
+
+### Location
+
+Nothing is tied to one city. A location is a postal code plus each retailer's store id near it, in `packages/shared/src/locations.ts`. Vancouver is the default (`LOCATION=vancouver`). Add an entry, or override single stores with `SAVEON_STORE_ID`, `SUPERSTORE_STORE_ID` and `LOBLAWS_STORE_ID`. Pick which stores to check with `STORES=saveon,superstore,loblaws`.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `packages/shared` | Types (`Product`, `ListItem`, `MatchResult`), size parsing, locations, app name |
+| `packages/adapters` | One adapter per store, all with `search(query)`. Save-On: JSON over fetch. PC Express: Playwright reads the search page's data |
+| `packages/matcher` | Query building, candidate scoring, the judges, and the code-level guards |
+| `packages/db` | Plain-SQL migrations and small query helpers (postgres.js) |
+| `apps/collector` | `try-list` and `search` CLIs, plus the queue worker |
+| `apps/api` | Fastify API: queue a match, read it, confirm a product |
+| `apps/web` | Vue 3 + Vite PWA: type an item, confirm the exact product per store |
+| `data/test-list.json` | The test list the matcher must get right |
+| `docs/decisions.md` | Design choices and the open questions |
+
+## Notes
+
+- Store sites' terms generally don't allow automated collection. This is for personal use at a gentle pace (one search at a time per store). We don't solve CAPTCHAs or hide automation. If a store blocks us, the adapter reports it.
+- The app name lives in `packages/shared/src/config.ts`, the root `package.json`, this README and `apps/web` (title and manifest).
