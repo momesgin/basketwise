@@ -25,3 +25,12 @@ Open questions for later:
 - Should a confirmed match at one store seed matching at the others (same UPC, or same brand and size)?
 - Delivery fees and minimums per store for the basket optimizer.
 - Next adapters: T&T (GraphQL), Costco (rendered page), Walmart (paid data service).
+
+## Store blocks (2026-11-25)
+
+After about 25 searches in 20 minutes, Superstore blocked our network: realcanadiansuperstore.ca shows "Access Denied" even in Mo's normal Chrome. This is an IP-level block from the site's bot defence, so the extension can't get round it, and we won't try to.
+
+What we do about it:
+- Search results are cached for 24 h, searches are spaced out (Save-On 1.5 s, PC Express 9 s), and matching stops once a good match turns up.
+- At the first 403/429 from a store, every search to that platform pauses for 12 h, and the pause survives restarts. Superstore and Loblaws pause together.
+- Open question: keep search volume per store far below what one shopper browsing would do. This means one run of a list per day at most, plus sharing cached prices across users when there are several.

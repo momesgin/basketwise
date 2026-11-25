@@ -2,24 +2,35 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { APP_SLUG, type Product, type StoreInfo } from "@app/shared";
-import type { StoreAdapter } from "./types.ts";
+import { StoreBlockedError, type StoreAdapter } from "./types.ts";
 
 /**
  * Wraps a store adapter so we ask each store as little and as slowly as we can:
  *  - results are cached on disk (default 24 h), so re-running a list doesn't search again;
  *  - searches to one store are spaced at least `minIntervalMs` apart, with a little jitter.
  *
- * Superstore started answering HTTP 403 after ~25 searches in 20 minutes, so its
- * default spacing is much longer than Save-On's.
+ *  - once a store blocks us, every search to that platform is paused for
+ *    `blockCooldownMs` (default 12 h), and the pause survives restarts.
+ *
+ * Superstore started answering HTTP 403 after ~25 searches in 20 minutes, and
+ * then blocked the whole site for that network in ordinary Chrome too. So its
+ * default spacing is much longer than Save-On's, and we stop at the first 403
+ * instead of retrying into a longer ban.
  */
 export interface PoliteOptions {
   minIntervalMs: number;
   cacheTtlMs?: number;
   cacheFile?: string;
+  blockCooldownMs?: number;
 }
 
 type CacheEntry = { at: number; products: Product[] };
-type CacheFile = Record<string, CacheEntry>;
+type CacheFile = Record<string, CacheEntry> & { _blocked?: Record<string, { until: number; reason: string }> };
+
+/** Superstore and Loblaws share one PC Express platform and bot defence, so a block on one pauses both. */
+export function blockGroup(storeId: string): string {
+  return storeId === "superstore" || storeId === "loblaws" ? "pcexpress" : storeId;
+}
 
 const DEFAULT_CACHE = join(homedir(), ".cache", APP_SLUG, "search-cache.json");
 
@@ -65,8 +76,19 @@ export class PoliteAdapter implements StoreAdapter {
     const hit = c[key];
     if (ttl > 0 && hit && Date.now() - hit.at < ttl) return hit.products;
 
+    const group = blockGroup(this.info.id);
+    const checkBlock = () => {
+      const block = c._blocked?.[group];
+      if (block && block.until > Date.now()) {
+        const until = new Date(block.until).toLocaleString();
+        throw new StoreBlockedError(this.info.name, `searches paused until ${until} after: ${block.reason}`);
+      }
+    };
+    checkBlock();
+
     // Serialise searches to this store and keep them spaced out.
     const run = this.chain.then(async () => {
+      checkBlock(); // a search queued behind the one that got blocked
       const wait = this.last + this.opts.minIntervalMs * (0.8 + Math.random() * 0.4) - Date.now();
       if (wait > 0) await new Promise((r) => setTimeout(r, wait));
       try {
@@ -76,7 +98,17 @@ export class PoliteAdapter implements StoreAdapter {
       }
     });
     this.chain = run.catch(() => {});
-    const products = await run;
+    let products: Product[];
+    try {
+      products = await run;
+    } catch (e) {
+      if (e instanceof StoreBlockedError) {
+        const until = Date.now() + (this.opts.blockCooldownMs ?? 12 * 3600_000);
+        c._blocked = { ...c._blocked, [group]: { until, reason: e.message } };
+        await saveCache();
+      }
+      throw e;
+    }
     c[key] = { at: Date.now(), products };
     await saveCache();
     return products;

@@ -32,7 +32,8 @@ export function createAdapters(
       id === "saveon"
         ? new SaveOnAdapter(loc.storeId, loc.name, opts.bridge)
         : new PcExpressAdapter(PCX_SITES[id], loc.storeId, loc.name, opts);
-    out.push(new PoliteAdapter(inner, { minIntervalMs: interval(id), cacheTtlMs }));
+    const blockCooldownMs = Number(env.STORE_BLOCK_COOLDOWN_MS ?? 12 * 3600_000);
+    out.push(new PoliteAdapter(inner, { minIntervalMs: interval(id), cacheTtlMs, blockCooldownMs }));
   }
   return out;
 }
