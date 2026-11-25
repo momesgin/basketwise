@@ -13,6 +13,7 @@ You get one list item and a numbered set of products from one store's search. De
 A candidate only fits when all of these hold:
 - Same brand, when the shopper names one. A store brand is not the named brand.
 - Same product line and variant: "Qualità Rossa" is not "Crema e Gusto"; "Puffs" is not "Crunchy"; "smoked salt flakes" is not plain salt flakes.
+- Kids', junior or children's versions are a different product unless the shopper asked for one ("Pronamel" is not "Pronamel Kids").
 - Same form: ground coffee is not whole bean or pods; walnuts in the shell are not shelled halves or pieces.
 - Same fat %, strength or dietary claim when given (2% is not 1%; "DOP" or "organic" must be present when asked for).
 - Same size, when the shopper gives one. Treat sizes within a few percent as equal (454 g = 1 lb). A multipack is not the single item.

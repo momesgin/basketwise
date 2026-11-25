@@ -66,7 +66,14 @@ export class ExtensionBridge {
       p.reject(new Error("bridge stopped"));
     }
     this.pending.clear();
-    await new Promise<void>((r) => (this.server ? this.server.close(() => r()) : r()));
+    // close() alone waits for open sockets, and the extension's keep-alive
+    // long-poll never goes idle, so drop the connections too.
+    const server = this.server;
+    await new Promise<void>((r) => {
+      if (!server) return r();
+      server.close(() => r());
+      server.closeAllConnections();
+    });
     this.server = null;
   }
 

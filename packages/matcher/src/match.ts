@@ -1,8 +1,17 @@
 import type { ListItem, MatchResult, Product, Verdict } from "@app/shared";
 import type { StoreAdapter } from "@app/adapters";
+import { normalize, stripSize, tokens } from "@app/shared";
 import { dedupe, requestedSize, scoreCandidates, shortlist, type Candidate } from "./candidates.ts";
 import type { Judge, JudgeOutput } from "./judge/index.ts";
 import { buildQueries } from "./queries.ts";
+
+const FILLER = new Set(["the", "and", "of", "with", "a", "an", "in", "for"]);
+
+/** Every word of the item appears as a whole word in the product (no "shell" inside "shelled"). */
+function hasEveryWord(item: ListItem, p: Product): boolean {
+  const have = new Set(tokens(`${p.brand ?? ""} ${p.name} ${p.category ?? ""}`));
+  return tokens(stripSize(item.text)).every((w) => FILLER.has(w) || have.has(normalize(w)));
+}
 
 export interface MatchOptions {
   /** Max searches per item per store */
@@ -64,10 +73,15 @@ export async function matchItemAtStore(
   judge: Judge,
   opts: MatchOptions = {},
 ): Promise<MatchResult> {
-  const queries = buildQueries(item, opts.maxQueries ?? 3);
+  const planned = buildQueries(item, opts.maxQueries ?? 3);
+  const queries: string[] = [];
   const found: Product[] = [];
-  for (const q of queries) {
+  for (const q of planned) {
+    queries.push(q);
     found.push(...(await adapter.search(q, { limit: opts.perQuery ?? 24 })));
+    // Be gentle with the store: once a result names every word of the item
+    // (right brand, right size if given), further phrasings rarely add anything.
+    if (scoreCandidates(item, found).some((c) => hasEveryWord(item, c.product) && c.brandMatch !== false && c.sizeMatch !== false)) break;
   }
   const all = dedupe(found);
   const cands = shortlist(scoreCandidates(item, all), opts.shortlist ?? 12);

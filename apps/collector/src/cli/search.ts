@@ -12,16 +12,20 @@ import { openTransport } from "../transport.ts";
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
-  options: { headed: { type: "boolean", default: false }, limit: { type: "string", default: "15" } },
+  options: {
+    headed: { type: "boolean", default: false },
+    "no-cache": { type: "boolean", default: false },
+    limit: { type: "string", default: "15" },
+  },
 });
 const [store, ...words] = positionals;
 if (!store || !SUPPORTED_STORES.includes(store as StoreId) || words.length === 0) {
-  console.error(`Usage: pnpm store-search <${SUPPORTED_STORES.join("|")}> <query> [--headed]`);
+  console.error(`Usage: pnpm store-search <${SUPPORTED_STORES.join("|")}> <query> [--headed] [--no-cache]`);
   process.exit(1);
 }
 
 const transport = await openTransport({ headed: values.headed });
-const [adapter] = createAdapters([store as StoreId], resolveLocation(), transport.adapterOpts);
+const [adapter] = createAdapters([store as StoreId], resolveLocation(), { ...transport.adapterOpts, noCache: values["no-cache"] });
 if (!adapter) throw new Error(`No ${store} store configured for this location`);
 try {
   const products = await adapter.search(words.join(" "), { limit: Number(values.limit) });

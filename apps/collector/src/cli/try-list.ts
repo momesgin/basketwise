@@ -26,6 +26,7 @@ const { values } = parseArgs({
     only: { type: "string" },
     out: { type: "string", default: join(ROOT, "reports") },
     headed: { type: "boolean", default: false },
+    "no-cache": { type: "boolean", default: false },
   },
 });
 
@@ -40,7 +41,7 @@ const items = only ? list.items.filter((i) => only.includes(i.id)) : list.items;
 const location = resolveLocation();
 const judge = createJudge();
 const transport = await openTransport({ headed: values.headed });
-const adapters = createAdapters(stores, location, transport.adapterOpts);
+const adapters = createAdapters(stores, location, { ...transport.adapterOpts, noCache: values["no-cache"] });
 
 const run: TryListRun = {
   startedAt: new Date().toISOString(),
