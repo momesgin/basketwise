@@ -1,0 +1,14 @@
+{
+  "name": "@app/matcher",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": { "typecheck": "tsc -p ." },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
+    "@app/adapters": "workspace:*",
+    "@app/shared": "workspace:*",
+    "zod": "^4.1.0"
+  }
+}

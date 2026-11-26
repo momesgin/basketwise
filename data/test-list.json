@@ -1,0 +1,12 @@
+{
+  "description": "Mo's test list. The matcher must get each of these right (or say not found) at every store before we trust it.",
+  "items": [
+    { "id": "lavazza", "text": "Lavazza Qualità Rossa ground coffee 250g", "brand": "Lavazza" },
+    { "id": "maldon", "text": "Maldon sea salt flakes", "brand": "Maldon", "notes": "Plain sea salt flakes, not smoked or flavoured." },
+    { "id": "pronamel", "text": "Sensodyne Pronamel toothpaste", "brand": "Sensodyne", "notes": "Any Pronamel variant is fine, but it must be Pronamel." },
+    { "id": "cheetos", "text": "Cheetos Puffs cheese snacks", "brand": "Cheetos", "notes": "Puffs, not Crunchy. A single bag, not a variety pack." },
+    { "id": "walnuts", "text": "Walnuts in the shell", "notes": "Whole walnuts still in their shell (unopened). Shelled halves or pieces are not a match.", "searches": ["walnuts in shell", "inshell walnuts", "walnuts"] },
+    { "id": "a2milk", "text": "A2 2% milk", "brand": "a2", "notes": "a2 Milk brand, 2% milk fat. Other fat levels are not a match." },
+    { "id": "gorgonzola", "text": "Italissima Gorgonzola DOP Dolce", "brand": "Italissima", "notes": "Gorgonzola dolce from Italissima. Other brands' gorgonzola is only an alternative.", "searches": ["italissima gorgonzola", "gorgonzola dolce", "gorgonzola"] }
+  ]
+}

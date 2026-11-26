@@ -1,0 +1,15 @@
+# Local Postgres for development. Free, runs on your machine.
+#   pnpm db:up && pnpm db:migrate
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: groceries
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+volumes:
+  pgdata:

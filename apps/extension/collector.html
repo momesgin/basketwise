@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Basketwise collector</title>
+    <style>
+      :root { color-scheme: light dark; font-family: system-ui, -apple-system, sans-serif; }
+      body { max-width: 640px; margin: 40px auto; padding: 0 16px; }
+      #status { font-weight: 600; }
+      #log { font: 12px ui-monospace, monospace; white-space: pre-wrap; opacity: 0.8; }
+    </style>
+  </head>
+  <body>
+    <h1>Basketwise collector</h1>
+    <p id="status">Starting…</p>
+    <p>
+      Leave this tab open while Basketwise checks prices. It runs each store search in a background tab of
+      that store, one at a time, using this browser like you would. It only talks to Basketwise on this
+      computer (127.0.0.1).
+    </p>
+    <div id="log"></div>
+    <script src="collector.js"></script>
+  </body>
+</html>
