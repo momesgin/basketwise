@@ -17,14 +17,14 @@ export async function upsertStoreLocation(sql: Sql, store: StoreInfo, postalCode
     VALUES (${store.id}, ${store.locationId}, ${store.locationName ?? null}, ${postalCode ?? null})
     ON CONFLICT (store_id, location_id) DO UPDATE SET name = COALESCE(EXCLUDED.name, store_locations.name)
     RETURNING id`;
-  return row!.id;
+  return Number(row!.id); // bigserial comes back as a string
 }
 
 export async function createUserItem(sql: Sql, item: { text: string; brand?: string; notes?: string }): Promise<number> {
   const [row] = await sql<{ id: number }[]>`
     INSERT INTO user_items (text, brand, notes) VALUES (${item.text}, ${item.brand ?? null}, ${item.notes ?? null})
     RETURNING id`;
-  return row!.id;
+  return Number(row!.id);
 }
 
 export async function saveMatch(sql: Sql, userItemId: number, r: MatchResult, ids: Map<string, number>): Promise<void> {

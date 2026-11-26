@@ -50,6 +50,13 @@ async function upsertProduct(sql: Sql, p: Product): Promise<number> {
   return Number(row!.id);
 }
 
+/** Save products (names, sizes, links) without prices. Returns ids keyed by "store:storeProductId". */
+export async function upsertProducts(sql: Sql, products: Product[]): Promise<Map<string, number>> {
+  const ids = new Map<string, number>();
+  for (const p of products) ids.set(`${p.store}:${p.storeProductId}`, await upsertProduct(sql, p));
+  return ids;
+}
+
 export interface ContributionResult {
   storeProductId: string;
   productId: number;

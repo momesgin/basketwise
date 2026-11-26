@@ -18,7 +18,7 @@ web (Vue PWA) ──► api (Fastify) ──► Postgres ◄── collector (yo
 4. **Safety net in code**: a product with the wrong brand or the wrong stated size is never offered as a match, whatever the judge says. It's moved to alternatives and logged.
 5. **You confirm**: the app pre-selects nothing silently. A confirmed match is remembered, so pricing that item again is a lookup.
 
-Store sites refuse automated clients (Save-On's data service sits behind a Cloudflare bot check; PC Express returns "Access Denied" even to a scripted Chrome), but they serve an ordinary browser. So the collector never contacts a store itself. It hands each search to the **Basketwise Chrome extension** (`apps/extension`), which runs it inside a normal tab of that store in your own Chrome, one at a time, and passes the response back over `127.0.0.1`.
+Store sites refuse automated clients (Save-On's data service sits behind a Cloudflare bot check; PC Express returns "Access Denied" even to a scripted Chrome), but they serve an ordinary browser. So no server contacts a store. The **Basketwise Chrome extension** (`apps/extension`) does the searching in the shopper's own Chrome, one request at a time and spaced out. When the web app finds the extension, it asks the server which phrasing to search (`POST /api/match/step`), has the extension search it, and sends back what was found for judging. Without the extension, the web app falls back to the collector queue. For developers, `pnpm try-list` and `pnpm collector` reach the same extension through a local bridge on `127.0.0.1`.
 
 ## Run it locally (free)
 
@@ -28,8 +28,9 @@ You need Node 22+, pnpm, Google Chrome, and Docker (only for the full app's Post
 pnpm install
 cp .env.example .env
 
-# Once: load the extension. chrome://extensions -> Developer mode -> Load unpacked -> apps/extension
-# Then click the Basketwise icon in Chrome and leave its collector tab open.
+# Once: build and load the extension. chrome://extensions -> Developer mode -> Load unpacked -> apps/extension/dist
+pnpm --filter @app/extension build
+# For try-list: click the Basketwise icon, then "Open the developer collector tab", and leave that tab open.
 
 # Try your list against the stores. Needs no database.
 pnpm try-list                          # data/test-list.json -> reports/try-list-*.md
@@ -81,7 +82,7 @@ Nothing is tied to one city. A location is a postal code plus each retailer's st
 | `packages/matcher` | Query building, candidate scoring, the judges, and the code-level guards |
 | `packages/db` | Plain-SQL migrations and small query helpers (postgres.js) |
 | `apps/collector` | `try-list` and `store-search` CLIs, plus the queue worker |
-| `apps/extension` | Chrome extension that runs store searches in your own browser (no build step) |
+| `apps/extension` | Chrome extension: the engine that runs store configs in the shopper's browser, with pacing, daily caps and a request log (built with esbuild into `dist/`) |
 | `apps/api` | Fastify API: queue a match, read it, confirm a product |
 | `apps/web` | Vue 3 + Vite PWA: type an item, confirm the exact product per store |
 | `data/test-list.json` | The test list the matcher must get right |

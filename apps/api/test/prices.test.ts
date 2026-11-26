@@ -1,13 +1,15 @@
 import Fastify, { type FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { connect, createContributor, runMigrations, type Sql } from "@app/db";
+import { fastifyOptions } from "../src/options.ts";
 import { registerPriceRoutes } from "../src/prices.ts";
 
 /**
  * Runs against a real, empty Postgres. Set TEST_DATABASE_URL to run it, e.g.
  *   docker compose up -d db && createdb -h localhost -p 5433 -U app bwtest
  *   TEST_DATABASE_URL=postgres://app:app@localhost:5433/bwtest pnpm test
- * The tables it uses are emptied first, so never point it at real data.
+ * Each run uses its own store location and contributors, so runs don't see each other.
+ * Never point it at real data.
  */
 const url = process.env.TEST_DATABASE_URL;
 
@@ -17,14 +19,15 @@ describe.skipIf(!url)("shared price cache API", () => {
   let alice: string;
   let bob: string;
   const now = () => new Date().toISOString();
+  const run = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
+  const loc = `t${run}`;
 
   beforeAll(async () => {
     sql = connect(url);
     await runMigrations(sql);
-    await sql`TRUNCATE contributions, price_snapshots, item_matches, user_items, products, store_locations, contributors RESTART IDENTITY CASCADE`;
-    alice = (await createContributor(sql, "extension", "alice")).token;
-    bob = (await createContributor(sql, "extension", "bob")).token;
-    app = Fastify();
+    alice = (await createContributor(sql, "extension", `alice-${run}`)).token;
+    bob = (await createContributor(sql, "extension", `bob-${run}`)).token;
+    app = Fastify(fastifyOptions);
     registerPriceRoutes(app, sql);
   });
 
@@ -40,13 +43,13 @@ describe.skipIf(!url)("shared price cache API", () => {
       headers: token ? { authorization: `Bearer ${token}` } : {},
       payload: {
         store: "saveon",
-        locationId: "937",
-        locationName: "Cambie",
+        locationId: loc,
+        locationName: "test",
         products: [{ storeProductId: "00628011256225", name: "A2 Partly Skimmed Milk 2%", sizeText: "2 l", price, fetchedAt }],
       },
     });
   const read = async () =>
-    (await app.inject({ method: "GET", url: "/api/prices?store=saveon&locationId=937&ids=00628011256225,unknown" })).json()
+    (await app.inject({ method: "GET", url: `/api/prices?store=saveon&locationId=${loc}&ids=00628011256225,unknown` })).json()
       .prices;
 
   it("refuses contributions without a valid token", async () => {

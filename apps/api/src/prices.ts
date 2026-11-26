@@ -11,27 +11,10 @@
  */
 import type { FastifyInstance } from "fastify";
 import { contributePrices, contributorByToken, latestPrices, upsertStoreLocation, type Sql } from "@app/db";
-import { parseSize, type Product, type StoreId } from "@app/shared";
+import type { StoreId } from "@app/shared";
+import { PRODUCT_IN_SCHEMA, STORES, toProduct, type ProductIn } from "./product-in.ts";
 
-const STORES: StoreId[] = ["saveon", "superstore", "loblaws"];
 const MAX_PRODUCTS = 100;
-
-interface ProductIn {
-  storeProductId: string;
-  name: string;
-  price: number;
-  fetchedAt: string;
-  brand?: string | null;
-  sizeText?: string | null;
-  category?: string | null;
-  regularPrice?: number | null;
-  unitPriceText?: string | null;
-  upc?: string | null;
-  inStock?: boolean | null;
-  sponsored?: boolean;
-  url?: string | null;
-  imageUrl?: string | null;
-}
 
 interface PricesBody {
   store: StoreId;
@@ -39,8 +22,6 @@ interface PricesBody {
   locationName?: string;
   products: ProductIn[];
 }
-
-const str = (max: number) => ({ type: ["string", "null"], maxLength: max });
 
 export function registerPriceRoutes(app: FastifyInstance, sql: Sql): void {
   app.post<{ Body: PricesBody }>(
@@ -59,27 +40,7 @@ export function registerPriceRoutes(app: FastifyInstance, sql: Sql): void {
             products: {
               type: "array",
               maxItems: MAX_PRODUCTS,
-              items: {
-                type: "object",
-                required: ["storeProductId", "name", "price", "fetchedAt"],
-                additionalProperties: false,
-                properties: {
-                  storeProductId: { type: "string", minLength: 1, maxLength: 80 },
-                  name: { type: "string", minLength: 1, maxLength: 300 },
-                  price: { type: "number" },
-                  fetchedAt: { type: "string", maxLength: 40 },
-                  brand: str(120),
-                  sizeText: str(80),
-                  category: str(120),
-                  regularPrice: { type: ["number", "null"] },
-                  unitPriceText: str(80),
-                  upc: str(20),
-                  inStock: { type: ["boolean", "null"] },
-                  sponsored: { type: "boolean" },
-                  url: str(500),
-                  imageUrl: str(500),
-                },
-              },
+              items: PRODUCT_IN_SCHEMA,
             },
           },
         },
@@ -91,25 +52,7 @@ export function registerPriceRoutes(app: FastifyInstance, sql: Sql): void {
       if (!who) return reply.code(401).send({ error: "a valid contributor token is required" });
 
       const { store, locationId, locationName } = req.body;
-      const products: Product[] = req.body.products.map((p) => ({
-        store,
-        storeProductId: p.storeProductId,
-        name: p.name,
-        brand: p.brand ?? null,
-        sizeText: p.sizeText ?? null,
-        size: parseSize(p.sizeText) ?? parseSize(p.name),
-        category: p.category ?? null,
-        price: p.price,
-        regularPrice: p.regularPrice ?? null,
-        unitPriceText: p.unitPriceText ?? null,
-        upc: p.upc ?? null,
-        inStock: p.inStock ?? null,
-        sponsored: p.sponsored ?? false,
-        url: p.url ?? null,
-        imageUrl: p.imageUrl ?? null,
-        fetchedAt: p.fetchedAt,
-        raw: null,
-      }));
+      const products = req.body.products.map((p) => toProduct(store, p));
       const locRow = await upsertStoreLocation(sql, { id: store, name: store, locationId, locationName });
       const { results } = await contributePrices(sql, who.id, locRow, products);
       const count = (s: string) => results.filter((r) => r.check.status === s).length;

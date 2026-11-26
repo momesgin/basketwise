@@ -1,0 +1,37 @@
+{
+  "manifest_version": 3,
+  "name": "Basketwise",
+  "version": "0.2.0",
+  "description": "Checks grocery prices for your Basketwise list in your own browser, slowly, like you browsing the store.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvt67KtP6UvG6bz/YaPDuD+K9/5cRvxfUX8v9edF9Izjua5lfj41B5A4Wkrufcsv19nvdKksC0fE4rHnTM8OFtzd+5Zr4INZzF6cwrQmbgLldE3b84LuL4LOQ0LKk29gyxULMz8TZGEPJIiXHzDDM5GJJRi8I/Id/70cpfy/b64GLM59/LouoaifSjsYMZ8ItR9jZ5l+MpwN3x7oeiM1BfdcSsI096D2B9cF7/EhFo5OPp2KPmGTwpvNrIPpvv3p8iuypx15B0NJJGHazbFWo+YsJQOoovXimIU+1dmePO4SCGCANY78K5O/1UPj79LMrSeShm6BfqsM7xPDWNljZPQIDAQAB",
+  "permissions": [
+    "scripting",
+    "tabs",
+    "storage"
+  ],
+  "host_permissions": [
+    "https://www.saveonfoods.com/*",
+    "https://storefrontgateway.saveonfoods.com/*",
+    "https://www.realcanadiansuperstore.ca/*",
+    "https://www.loblaws.ca/*",
+    "http://127.0.0.1/*",
+    "http://localhost/*"
+  ],
+  "externally_connectable": {
+    "matches": [
+      "http://localhost/*",
+      "http://127.0.0.1/*"
+    ]
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Basketwise"
+  },
+  "options_page": "options.html",
+  "icons": {
+    "128": "icon.png"
+  }
+}
