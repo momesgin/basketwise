@@ -1,7 +1,7 @@
 /**
  * The shared price cache.
  *
- *   POST /api/prices   Authorization: Bearer <contributor token>
+ *   POST /api/prices   Authorization: Bearer <device token: a linked extension, or a developer collector>
  *        { store, locationId, locationName?, products: [{ storeProductId, name, price, fetchedAt, ... }] }
  *        -> { accepted, held, rejected, results: [{ storeProductId, status, reason? }] }
  *   GET  /api/prices?store=saveon&locationId=937&ids=a,b,c
@@ -10,8 +10,9 @@
  * Contributions are checked (packages/db/src/checks.ts) before they become prices.
  */
 import type { FastifyInstance } from "fastify";
-import { contributePrices, contributorByToken, latestPrices, upsertStoreLocation, type Sql } from "@app/db";
+import { contributePrices, latestPrices, upsertStoreLocation, type Sql } from "@app/db";
 import type { StoreId } from "@app/shared";
+import { requireContributor } from "./accounts.ts";
 import { PRODUCT_IN_SCHEMA, STORES, toProduct, type ProductIn } from "./product-in.ts";
 
 const MAX_PRODUCTS = 100;
@@ -24,6 +25,7 @@ interface PricesBody {
 }
 
 export function registerPriceRoutes(app: FastifyInstance, sql: Sql): void {
+  const device = requireContributor(sql);
   app.post<{ Body: PricesBody }>(
     "/api/prices",
     {
@@ -47,9 +49,8 @@ export function registerPriceRoutes(app: FastifyInstance, sql: Sql): void {
       },
     },
     async (req, reply) => {
-      const token = /^Bearer (.+)$/.exec(req.headers.authorization ?? "")?.[1];
-      const who = token ? await contributorByToken(sql, token) : null;
-      if (!who) return reply.code(401).send({ error: "a valid contributor token is required" });
+      const who = await device(req, reply);
+      if (!who) return reply;
 
       const { store, locationId, locationName } = req.body;
       const products = req.body.products.map((p) => toProduct(store, p));

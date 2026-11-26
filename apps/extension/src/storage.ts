@@ -1,15 +1,17 @@
-import { freshState, type StoreState } from "./limits.ts";
+import { freshHelp, freshState, type HelpState, type StoreState } from "./limits.ts";
 
 export interface Settings {
   /** Where the Basketwise API runs. Only this computer for now. */
   apiBase: string;
-  /** Contributor token from `pnpm contributor:add`; empty = don't share prices */
+  /** Device token: set when the shopper links this browser from the web app; empty = don't share prices */
   token: string;
-  /** Opt-in: also refresh a few stale items other shoppers track (max 20 per store per day). Not used yet. */
+  /** The account it's linked to, for display; empty with a developer token */
+  account: string;
+  /** Opt-in: also refresh a few stale items other shoppers track (max 20 per store per day) */
   helpOthers: boolean;
 }
 
-export const DEFAULT_SETTINGS: Settings = { apiBase: "http://127.0.0.1:3001", token: "", helpOthers: false };
+export const DEFAULT_SETTINGS: Settings = { apiBase: "http://127.0.0.1:3001", token: "", account: "", helpOthers: false };
 
 export interface LogEntry {
   at: number;
@@ -37,6 +39,16 @@ export async function getStoreState(store: string): Promise<StoreState> {
 
 export async function setStoreState(store: string, s: StoreState): Promise<void> {
   await chrome.storage.local.set({ [`state:${store}`]: s });
+}
+
+export async function getHelpState(store: string): Promise<HelpState> {
+  const key = `help:${store}`;
+  const got = await chrome.storage.local.get(key);
+  return { ...freshHelp(), ...(got[key] as Partial<HelpState> | undefined) };
+}
+
+export async function setHelpState(store: string, h: HelpState): Promise<void> {
+  await chrome.storage.local.set({ [`help:${store}`]: h });
 }
 
 export async function getLog(): Promise<LogEntry[]> {

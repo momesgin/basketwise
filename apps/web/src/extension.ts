@@ -31,13 +31,35 @@ function send<T>(msg: unknown, timeoutMs: number): Promise<T | null> {
 
 export interface ExtensionInfo {
   version: string;
-  sharing: boolean;
+  /** Linked to an account, so it shares the prices it sees */
+  linked: boolean;
+  account: string;
+  helpOthers: boolean;
 }
 
 /** The installed extension, or null when there isn't one. */
 export async function extensionHello(): Promise<ExtensionInfo | null> {
-  const r = await send<{ ok: boolean } & ExtensionInfo>({ type: "hello" }, 1500);
-  return r?.ok ? { version: r.version, sharing: r.sharing } : null;
+  const r = await send<{ ok: boolean } & Partial<ExtensionInfo>>({ type: "hello" }, 1500);
+  return r?.ok
+    ? { version: r.version ?? "?", linked: Boolean(r.linked), account: r.account ?? "", helpOthers: Boolean(r.helpOthers) }
+    : null;
+}
+
+/** Give the extension its device token, so it shares prices as this account. */
+export async function extensionLink(token: string, account: string): Promise<boolean> {
+  return Boolean((await send<{ ok: boolean }>({ type: "link", token, account }, 3000))?.ok);
+}
+
+export async function extensionUnlink(): Promise<boolean> {
+  return Boolean((await send<{ ok: boolean }>({ type: "unlink" }, 3000))?.ok);
+}
+
+/**
+ * After the shopper's own check: if they opted in, the extension refreshes a few
+ * stale items other shoppers track. Nothing to wait for; it does nothing when off.
+ */
+export function extensionHelp(store: string, storeId: string): void {
+  void send({ type: "help", store, storeId }, 300_000);
 }
 
 export interface ExtensionProduct {

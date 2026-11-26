@@ -21,6 +21,8 @@ export interface MatchJob {
   brand?: string;
   notes?: string;
   stores?: StoreId[];
+  /** The signed-in account that asked (set by the API) */
+  userId?: number;
 }
 
 const url = process.env.DATABASE_URL ?? "postgres://app:app@localhost:5433/groceries";
@@ -43,7 +45,7 @@ type SlimResult = Omit<MatchResult, "matches" | "alternatives"> & { matches: Sli
 
 await boss.work<MatchJob, { userItemId: number; results: SlimResult[] }>(MATCH_QUEUE, async ([job]) => {
   const data = job!.data;
-  const userItemId = await createUserItem(sql, data);
+  const userItemId = await createUserItem(sql, data, data.userId ?? null);
   const item: ListItem = { id: String(userItemId), text: data.text, brand: data.brand, notes: data.notes };
   const wanted = data.stores ?? defaultStores;
   const results: SlimResult[] = [];
