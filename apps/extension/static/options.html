@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Basketwise</title>
+    <style>
+      :root { color-scheme: light dark; font-family: system-ui, -apple-system, sans-serif; }
+      body { max-width: 680px; margin: 32px auto; padding: 0 16px; line-height: 1.5; }
+      label { display: block; margin: 12px 0 4px; font-weight: 600; }
+      input[type="text"], input[type="password"] { width: 100%; padding: 6px 8px; box-sizing: border-box; }
+      .hint { font-size: 13px; opacity: 0.75; margin: 2px 0 0; }
+      table { border-collapse: collapse; width: 100%; font-size: 14px; }
+      td, th { text-align: left; padding: 4px 8px 4px 0; border-bottom: 1px solid #8884; }
+      #log { font: 12px ui-monospace, monospace; white-space: pre-wrap; opacity: 0.85; max-height: 320px; overflow: auto; }
+      button { margin-top: 12px; }
+    </style>
+  </head>
+  <body>
+    <h1>Basketwise</h1>
+    <p>
+      Basketwise checks prices for the items on your list, in your own browser, like you browsing the store:
+      one request at a time, spaced out, and at most 60 a day per store. It reads public product pages only,
+      never your store accounts, and stops for 12 hours if a store refuses.
+    </p>
+
+    <h2>Settings</h2>
+    <label for="apiBase">Basketwise API</label>
+    <input id="apiBase" type="text" />
+    <p class="hint">Where the app's server runs. For now that's this computer.</p>
+
+    <label for="token">Contributor token (optional)</label>
+    <input id="token" type="password" autocomplete="off" />
+    <p class="hint">
+      With a token, prices this browser sees are shared with other Basketwise shoppers (prices, sizes and names
+      only). Make one with <code>pnpm contributor:add "My laptop"</code>. Leave it empty to keep them to yourself.
+    </p>
+
+    <label><input id="helpOthers" type="checkbox" /> Also refresh a few items other shoppers track</label>
+    <p class="hint">
+      Off unless you turn it on. At most 20 items per store per day, using your internet connection. Not active
+      yet: it starts once shared tasks exist.
+    </p>
+
+    <button id="save">Save</button> <span id="saved"></span>
+
+    <h2>Today</h2>
+    <table>
+      <thead><tr><th>Store</th><th>Requests</th><th>Status</th></tr></thead>
+      <tbody id="stores"></tbody>
+    </table>
+
+    <h2>Last 100 requests</h2>
+    <div id="log"></div>
+
+    <h2>Developers</h2>
+    <p class="hint">For <code>pnpm try-list</code> and <code>pnpm collector</code> on this computer.</p>
+    <button id="collector">Open the developer collector tab</button>
+
+    <script type="module" src="options.js"></script>
+  </body>
+</html>

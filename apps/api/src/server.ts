@@ -6,11 +6,15 @@
  *   GET  /api/match/:jobId     -> { state, result? }
  *   POST /api/confirm          { userItemId, storeId, productId | null }
  *   POST /api/prices, GET /api/prices: the shared price cache (see prices.ts)
+ *   GET /api/configs, POST /api/match/step: matching when the extension searches (see match-step.ts)
  */
 import Fastify from "fastify";
 import { PgBoss } from "pg-boss";
 import { confirmMatch, connect } from "@app/db";
 import { APP_NAME } from "@app/shared";
+import { createJudge } from "@app/matcher";
+import { registerMatchStepRoutes } from "./match-step.ts";
+import { fastifyOptions } from "./options.ts";
 import { registerPriceRoutes } from "./prices.ts";
 
 const MATCH_QUEUE = "match-item"; // keep in sync with apps/collector/src/worker.ts
@@ -22,10 +26,11 @@ boss.on("error", (e) => console.error("queue error:", e));
 await boss.start();
 await boss.createQueue(MATCH_QUEUE);
 
-const app = Fastify({ logger: true });
+const app = Fastify({ logger: true, ...fastifyOptions });
 
 app.get("/health", async () => ({ ok: true, app: APP_NAME }));
 registerPriceRoutes(app, sql);
+registerMatchStepRoutes(app, sql, createJudge());
 
 app.post<{ Body: { text: string; brand?: string; notes?: string; stores?: string[] } }>(
   "/api/match",

@@ -59,3 +59,20 @@ Milestone 1 (this branch) makes stores data, not code:
 - **The collector worker writes through the same path**, as "local collector", so its prices are checked like anyone else's.
 - **Stale means older than 48 hours.** A stale price is still shown, marked "may be out of date", and isn't counted in the cheapest basket.
 - **Open:** a contributor can also update a product's name and size. That's fine while every contributor is trusted. Before strangers contribute, name and size changes should go through the same hold.
+
+## Milestone 3: the extension as a generic engine (2026-11-26)
+
+- **The extension is built from TypeScript** with esbuild into `apps/extension/dist`. It bundles the same `parseSearch` interpreter the server uses.
+- **Configs.** It downloads store configs from `GET /api/configs` every 6 hours and validates them with the same zod schema; the newest version wins and the built-in configs are the fallback. Before every request it checks that the target site is within its manifest permissions.
+- **Limits per browser, per store** (`src/limits.ts`, pure and tested):
+  - the config's `minIntervalMs` plus up to 20% jitter between requests;
+  - 60 requests a day;
+  - a 12-hour pause after a refusal, 24 hours after a second one.
+
+  The settings page shows today's counts and the last 100 requests.
+- **Web app ↔ extension** through `externally_connectable`, limited to localhost for now. A fixed manifest `key` gives the unpacked extension a stable ID.
+- **Matching with the extension.** The server still decides the phrasings and the early stop, then judges and saves (`POST /api/match/step`). The web app just carries searches between the server and the extension. Without the extension it uses the collector queue as before.
+- **Sharing.** Prices are sent to the shared cache only when a contributor token is set in settings. The "help others" setting is saved but does nothing until shared tasks exist (milestone 4).
+- **Fixes found on the way:**
+  - Fastify silently dropped unknown fields; it now refuses them.
+  - `bigserial` ids came back as strings from `createUserItem` and `upsertStoreLocation`; they're numbers now.

@@ -1,4 +1,4 @@
-import type { ListItem, MatchResult, Product, Verdict } from "@app/shared";
+import type { ListItem, MatchResult, Product, StoreInfo, Verdict } from "@app/shared";
 import type { StoreAdapter } from "@app/adapters";
 import { normalize, stripSize, tokens } from "@app/shared";
 import { dedupe, requestedSize, scoreCandidates, shortlist, type Candidate } from "./candidates.ts";
@@ -92,31 +92,41 @@ export function applyGuards(
   return { verdict, matches, alternatives: ranked.slice(0, 5), warnings };
 }
 
-export async function matchItemAtStore(
+/**
+ * The next phrasing to search for, or null when searching should stop: every
+ * planned phrasing is done, or a result already names every word of the item
+ * (right brand, right size if given), so further phrasings rarely add anything.
+ * Split out so a search can run elsewhere (the shopper's extension) while this
+ * logic stays on the server.
+ */
+export function nextQuery(item: ListItem, done: string[], found: Product[], opts: MatchOptions = {}): string | null {
+  if (
+    done.length > 0 &&
+    scoreCandidates(item, found).some((c) => hasEveryWord(item, c.product) && c.brandMatch !== false && c.sizeMatch !== false)
+  ) {
+    return null;
+  }
+  return buildQueries(item, opts.maxQueries ?? 3).find((q) => !done.includes(q)) ?? null;
+}
+
+/** Shortlist what the searches found, ask the judge, and apply the guards. */
+export async function judgeFound(
   item: ListItem,
-  adapter: StoreAdapter,
+  store: StoreInfo,
+  queries: string[],
+  found: Product[],
   judge: Judge,
   opts: MatchOptions = {},
 ): Promise<MatchResult> {
-  const planned = buildQueries(item, opts.maxQueries ?? 3);
-  const queries: string[] = [];
-  const found: Product[] = [];
-  for (const q of planned) {
-    queries.push(q);
-    found.push(...(await adapter.search(q, { limit: opts.perQuery ?? 24 })));
-    // Be gentle with the store: once a result names every word of the item
-    // (right brand, right size if given), further phrasings rarely add anything.
-    if (scoreCandidates(item, found).some((c) => hasEveryWord(item, c.product) && c.brandMatch !== false && c.sizeMatch !== false)) break;
-  }
   const all = dedupe(found);
   const cands = shortlist(scoreCandidates(item, all), opts.shortlist ?? 12);
 
-  const base = { item, store: adapter.info.id, judge: judge.name, queries, candidatesSeen: all.length };
+  const base = { item, store: store.id, judge: judge.name, queries, candidatesSeen: all.length };
   if (cands.length === 0) {
     return { ...base, verdict: "not_found", matches: [], alternatives: [], reason: "The store's search returned nothing similar.", warnings: [] };
   }
 
-  const out = await judge.judge({ item, store: adapter.info, candidates: cands });
+  const out = await judge.judge({ item, store, candidates: cands });
   const g = applyGuards(item, cands, out);
   return {
     ...base,
@@ -126,4 +136,19 @@ export async function matchItemAtStore(
     reason: out.reason,
     warnings: g.warnings,
   };
+}
+
+export async function matchItemAtStore(
+  item: ListItem,
+  adapter: StoreAdapter,
+  judge: Judge,
+  opts: MatchOptions = {},
+): Promise<MatchResult> {
+  const queries: string[] = [];
+  const found: Product[] = [];
+  for (let q = nextQuery(item, queries, found, opts); q != null; q = nextQuery(item, queries, found, opts)) {
+    queries.push(q);
+    found.push(...(await adapter.search(q, { limit: opts.perQuery ?? 24 })));
+  }
+  return judgeFound(item, adapter.info, queries, found, judge, opts);
 }

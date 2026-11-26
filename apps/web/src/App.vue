@@ -4,6 +4,7 @@
  * and confirm the exact product yourself. Nothing is ever picked for you.
  */
 import { ref } from "vue";
+import { extensionHello, extensionSearch, type ExtensionInfo, type ExtensionProduct } from "./extension.ts";
 
 interface Product {
   id: number;
@@ -42,13 +43,20 @@ const error = ref("");
 const userItemId = ref<number | null>(null);
 const results = ref<StoreResult[]>([]);
 const confirmed = ref<Record<string, number | null>>({});
+const extension = ref<ExtensionInfo | null>(null);
+const progress = ref("");
+const storeErrors = ref<Record<string, string>>({});
 
 async function check() {
   if (text.value.trim().length < 2) return;
   status.value = "waiting";
   results.value = [];
   confirmed.value = {};
+  storeErrors.value = {};
+  userItemId.value = null;
   try {
+    extension.value = await extensionHello();
+    if (extension.value) return await checkWithExtension(text.value.trim());
     const res = await fetch("/api/match", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -70,6 +78,53 @@ async function check() {
     error.value = (e as Error).message;
     status.value = "error";
   }
+}
+
+/**
+ * The extension searches each store in this browser; the server picks the
+ * phrasings, judges what was found, and saves the proposal.
+ */
+async function checkWithExtension(itemText: string) {
+  const location = (await (await fetch("/api/location")).json()) as {
+    stores: { store: string; storeId: string; name: string }[];
+  };
+  for (const { store, storeId } of location.stores) {
+    progress.value = `Searching ${STORE_NAMES[store] ?? store} in your browser…`;
+    const queries: string[] = [];
+    const found: ExtensionProduct[] = [];
+    for (;;) {
+      const step = (await (
+        await fetch("/api/match/step", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            text: itemText,
+            store,
+            locationId: storeId,
+            queries,
+            found,
+            ...(userItemId.value != null ? { userItemId: userItemId.value } : {}),
+          }),
+        })
+      ).json()) as { next?: string; userItemId?: number; result?: StoreResult; message?: string };
+      if (step.next) {
+        const r = await extensionSearch(store, storeId, step.next);
+        if (!r.ok) {
+          storeErrors.value[store] = r.error ?? "the search failed";
+          break;
+        }
+        queries.push(step.next);
+        found.push(...(r.products ?? []));
+        continue;
+      }
+      if (!step.result) throw new Error(step.message ?? "the server couldn't judge this item");
+      userItemId.value = step.userItemId ?? null;
+      results.value.push(step.result);
+      break;
+    }
+  }
+  progress.value = "";
+  status.value = "done";
 }
 
 async function confirm(store: string, productId: number | null) {
@@ -96,10 +151,17 @@ const asOf = (p: Product) =>
       <input v-model="text" placeholder="e.g. Lavazza Qualità Rossa ground 250g" autofocus />
       <button :disabled="status === 'waiting'">{{ status === "waiting" ? "Checking stores…" : "Check" }}</button>
     </form>
-    <p v-if="status === 'waiting'" class="muted">
-      The collector is searching each store. Make sure <code>pnpm collector</code> is running.
+    <p v-if="status === 'waiting' && extension" class="muted">
+      {{ progress || "Checking stores in your browser…" }} Searches are spaced out, so this takes a little while.
+    </p>
+    <p v-else-if="status === 'waiting'" class="muted">
+      The collector is searching each store. Make sure <code>pnpm collector</code> is running, or install the
+      Basketwise extension to search from this browser.
     </p>
     <p v-if="status === 'error'" class="error">{{ error }}</p>
+    <p v-for="(msg, store) in storeErrors" :key="store" class="error">
+      {{ STORE_NAMES[store] ?? store }}: {{ msg }}
+    </p>
 
     <section v-for="r in results" :key="r.store" class="store">
       <h2>
