@@ -41,7 +41,23 @@ pnpm db:up && pnpm db:migrate
 pnpm collector    # terminal 1: does the store searches
 pnpm api          # terminal 2: http://127.0.0.1:3001
 pnpm web          # terminal 3: http://localhost:5173
+
+# A token for anything that sends prices to the shared cache over HTTP (POST /api/prices).
+# The collector worker doesn't need one: it writes as "local collector".
+pnpm contributor:add "Mo's Mac" collector
+
+# Database tests run against a throwaway database, which they empty first:
+createdb -h localhost -p 5433 -U app bwtest
+TEST_DATABASE_URL=postgres://app:app@localhost:5433/bwtest pnpm test
 ```
+
+### The shared price cache
+
+Every price enters the cache as a **contribution** from a named contributor: the local collector today, and shoppers' extensions later. A contribution is checked before it becomes a price (`packages/db/src/checks.ts`):
+- it must be positive, under $2,000, fetched in the last 48 hours, and not in the future;
+- a change of more than 50% from the last price is held until a *different* contributor sends the same price, within 2%.
+
+`GET /api/prices` returns the latest accepted price with its time. Prices older than 48 hours come back marked `stale`, and the app shows them as "may be out of date".
 
 ### The judge, and what it costs
 

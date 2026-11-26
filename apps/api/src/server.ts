@@ -5,11 +5,13 @@
  *   POST /api/match            { text, brand?, notes?, stores? } -> { jobId }
  *   GET  /api/match/:jobId     -> { state, result? }
  *   POST /api/confirm          { userItemId, storeId, productId | null }
+ *   POST /api/prices, GET /api/prices: the shared price cache (see prices.ts)
  */
 import Fastify from "fastify";
 import { PgBoss } from "pg-boss";
 import { confirmMatch, connect } from "@app/db";
 import { APP_NAME } from "@app/shared";
+import { registerPriceRoutes } from "./prices.ts";
 
 const MATCH_QUEUE = "match-item"; // keep in sync with apps/collector/src/worker.ts
 
@@ -23,6 +25,7 @@ await boss.createQueue(MATCH_QUEUE);
 const app = Fastify({ logger: true });
 
 app.get("/health", async () => ({ ok: true, app: APP_NAME }));
+registerPriceRoutes(app, sql);
 
 app.post<{ Body: { text: string; brand?: string; notes?: string; stores?: string[] } }>(
   "/api/match",

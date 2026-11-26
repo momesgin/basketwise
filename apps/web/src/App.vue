@@ -13,6 +13,8 @@ interface Product {
   regularPrice: number | null;
   url: string | null;
   imageUrl: string | null;
+  /** When the price was read from the store */
+  fetchedAt: string;
 }
 interface StoreResult {
   store: string;
@@ -80,6 +82,11 @@ async function confirm(store: string, productId: number | null) {
 }
 
 const money = (n: number) => `$${n.toFixed(2)}`;
+// Same threshold as the server (STALE_AFTER_MS): older prices are shown, flagged, and not counted.
+const STALE_AFTER_MS = 48 * 3600_000;
+const isStale = (p: Product) => Date.now() - Date.parse(p.fetchedAt) > STALE_AFTER_MS;
+const asOf = (p: Product) =>
+  new Date(p.fetchedAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 </script>
 
 <template>
@@ -106,6 +113,9 @@ const money = (n: number) => `$${n.toFixed(2)}`;
           <span class="name">{{ p.name }} <small>{{ p.sizeText }}</small></span>
           <span class="price">
             {{ money(p.price) }}<s v-if="p.regularPrice"> {{ money(p.regularPrice) }}</s>
+            <small :class="['asof', { stale: isStale(p) }]">
+              {{ isStale(p) ? "may be out of date, " : "" }}as of {{ asOf(p) }}
+            </small>
           </span>
           <button @click="confirm(r.store, p.id)">{{ confirmed[r.store] === p.id ? "Confirmed" : "This one" }}</button>
         </li>
@@ -115,7 +125,12 @@ const money = (n: number) => `$${n.toFixed(2)}`;
         <ul>
           <li v-for="p in r.alternatives" :key="p.id" :class="{ picked: confirmed[r.store] === p.id }">
             <span class="name">{{ p.name }} <small>{{ p.sizeText }}</small></span>
-            <span class="price">{{ money(p.price) }}</span>
+            <span class="price">
+              {{ money(p.price) }}
+              <small :class="['asof', { stale: isStale(p) }]">
+                {{ isStale(p) ? "may be out of date, " : "" }}as of {{ asOf(p) }}
+              </small>
+            </span>
             <button @click="confirm(r.store, p.id)">Use instead</button>
           </li>
         </ul>
@@ -168,6 +183,8 @@ li img { width: 40px; height: 40px; object-fit: contain; background: #fff; borde
 .name { flex: 1; }
 .price { font-variant-numeric: tabular-nums; }
 .price s { color: var(--muted); font-size: 12px; }
+.asof { display: block; color: var(--muted); font-size: 11px; }
+.asof.stale { color: var(--warn); }
 .muted { color: var(--muted); font-size: 14px; }
 .error { color: var(--bad); }
 </style>
