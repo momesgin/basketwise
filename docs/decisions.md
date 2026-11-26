@@ -76,3 +76,20 @@ Milestone 1 (this branch) makes stores data, not code:
 - **Fixes found on the way:**
   - Fastify silently dropped unknown fields; it now refuses them.
   - `bigserial` ids came back as strings from `createUserItem` and `upsertStoreLocation`; they're numbers now.
+
+## Milestone 4: accounts and opt-in help (2026-11-26)
+
+- **Sign-in is Supabase email magic links** (Mo's choice in the plan). The web app gets its Supabase settings from `GET /api/auth/config`, so they live in one `.env`. The API checks Supabase access tokens itself against the project's public keys (JWKS), with no call to Supabase per request. Projects on the older shared secret work too (`SUPABASE_JWT_SECRET`).
+- **Developer sign-in** (`AUTH_DEV=1`): type an email, no email is sent. The signing key is new on every API start, and the API refuses to start with it when `NODE_ENV=production`. It keeps testing free and offline.
+- **A shopper's list is theirs.** `user_items.user_id`; matching, confirming and reading a queued job all need sign-in and the owner. Confirming also has to name a product that was actually offered.
+- **Extensions are linked, not configured.** The signed-in web app asks `POST /api/devices` for a device token and hands it to the extension (`{type: "link"}`). Tokens are hashed, at most 10 per account, and unlinking (`DELETE /api/devices/:id`) revokes one. An extension token without an account is refused; `pnpm contributor:add` now makes developer collector tokens only.
+- **Checks per account, not per token:**
+  - the second source that confirms a big price change has to be a different account, so two browsers of one person don't count twice;
+  - at most 3,000 products per account per 24 hours;
+  - an extension can fill in a product's missing brand, size or links, but can't rename or resize a product. Only developer collectors overwrite. This closes the open item from milestone 2.
+- **Help others** (opt-in, Mo's choice: at most 20 items per store per day):
+  - `GET /api/tasks` hands an opted-in helper stale items: products someone confirmed, last priced at that store location more than 12 hours ago, oldest first. Each goes to one helper at a time for 12 hours. The 20-a-day cap is per account per store, enforced on the server.
+  - The extension asks only after the shopper's own check (on demand, as the plan recommends): at most 5 items a round, one round an hour, and never the last 20 of the day's 60 requests. Those are kept for the shopper's own list. The request log marks these searches "for other shoppers".
+  - Sending the price marks the task done.
+- **Migrations run under an advisory lock** in one transaction, so two processes starting together (or parallel test files) don't race.
+- **Not yet:** a store location per list (tasks use the helper's own location), and the server-side count of blocks across shoppers.

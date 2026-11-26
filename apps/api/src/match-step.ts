@@ -3,7 +3,7 @@
  *
  *   GET  /api/configs      -> { configs: StoreConfig[] }   (the extension downloads these)
  *   GET  /api/location     -> { name, stores: [{ store, storeId, name }] }   (which stores to search)
- *   POST /api/match/step   { text, brand?, notes?, userItemId?, store, locationId, queries, found }
+ *   POST /api/match/step   signed in, { text, brand?, notes?, userItemId?, store, locationId, queries, found }
  *        -> { next: "<phrasing to search>" }                       search this, then call again
  *        -> { userItemId, result }                                  done: judged and saved
  *
@@ -12,10 +12,12 @@
  * and the guards are the same code the collector uses (packages/matcher).
  */
 import type { FastifyInstance } from "fastify";
-import { createUserItem, saveMatch, upsertProducts, type Sql } from "@app/db";
+import { createUserItem, saveMatch, upsertProducts, userItemOwner, type Sql } from "@app/db";
 import { judgeFound, nextQuery, type Judge } from "@app/matcher";
 import { resolveLocation, type ListItem, type Product, type StoreId } from "@app/shared";
 import { BUILTIN_CONFIGS } from "@app/store-config";
+import { requireUser } from "./accounts.ts";
+import type { Auth } from "./auth.ts";
 import { PRODUCT_IN_SCHEMA, STORES, toProduct, type ProductIn } from "./product-in.ts";
 
 const MAX_QUERIES = 3;
@@ -31,7 +33,8 @@ interface StepBody {
   found: ProductIn[];
 }
 
-export function registerMatchStepRoutes(app: FastifyInstance, sql: Sql, judge: Judge): void {
+export function registerMatchStepRoutes(app: FastifyInstance, sql: Sql, judge: Judge, auth: Auth): void {
+  const signedIn = requireUser(sql, auth);
   app.get("/api/configs", async () => ({ configs: Object.values(BUILTIN_CONFIGS) }));
 
   const location = resolveLocation();
@@ -66,8 +69,13 @@ export function registerMatchStepRoutes(app: FastifyInstance, sql: Sql, judge: J
         },
       },
     },
-    async (req) => {
+    async (req, reply) => {
+      const user = await signedIn(req, reply);
+      if (!user) return reply;
       const b = req.body;
+      if (b.userItemId != null && (await userItemOwner(sql, b.userItemId)) !== user.id) {
+        return reply.code(404).send({ error: "no such list item" });
+      }
       const item: ListItem = { id: "pending", text: b.text, brand: b.brand, notes: b.notes };
       const found: Product[] = b.found.map((p) => toProduct(b.store, p));
       const next = nextQuery(item, b.queries, found, { maxQueries: MAX_QUERIES });
@@ -75,7 +83,7 @@ export function registerMatchStepRoutes(app: FastifyInstance, sql: Sql, judge: J
 
       const cfg = BUILTIN_CONFIGS[b.store];
       const result = await judgeFound(item, { id: b.store, name: cfg.name, locationId: b.locationId }, b.queries, found, judge);
-      const userItemId = b.userItemId ?? (await createUserItem(sql, b));
+      const userItemId = b.userItemId ?? (await createUserItem(sql, b, user.id));
       const ids = await upsertProducts(sql, [...result.matches, ...result.alternatives]);
       await saveMatch(sql, userItemId, { ...result, item: { ...item, id: String(userItemId) } }, ids);
       const slim = (p: Product) => {

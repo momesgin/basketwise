@@ -30,12 +30,19 @@ when we publish.
 ## Who can talk to it
 
 - **The web app** (`http://localhost:*` and `http://127.0.0.1:*` for now, through
-  `externally_connectable`): `{type: "hello"}` and
-  `{type: "search", store, storeId, query}`. The extension runs the search in a
-  tab of that store, parses it with the store's config, and returns products.
+  `externally_connectable`):
+  - `{type: "hello"}`: version, and whether it's linked and helping;
+  - `{type: "search", store, storeId, query}`: runs the search in a tab of that
+    store, parses it with the store's config, and returns products;
+  - `{type: "link", token, account}` / `{type: "unlink"}`: the signed-in web app
+    links this browser to the shopper's account ("Link this browser");
+  - `{type: "help", store, storeId}`: after the shopper's own check. Does nothing
+    unless they turned on "help others".
 - **The Basketwise API** (this computer only, for now): it downloads configs, and,
-  if a contributor token is set in settings, sends the prices it saw to the
-  shared cache. Without a token nothing is shared.
+  once linked, sends the prices it saw to the shared cache. Not linked, nothing
+  is shared. With "help others" on, it asks `GET /api/tasks` for a few stale
+  items other shoppers track: at most 5 at a time, once an hour, 20 per store
+  per day, never using the last 20 of the day's 60 requests.
 - **`pnpm try-list` / `pnpm collector`** (developers): open the developer
   collector tab from settings. It long-polls the local bridge on `127.0.0.1:3002`.
   Pacing for those runs happens on the Node side.
@@ -52,8 +59,8 @@ themselves.
 | File | What |
 |---|---|
 | `src/background.ts` | Service worker: messages from the web app |
-| `src/engine.ts` | One search: limits, store tab, config parsing, sharing |
-| `src/limits.ts` | Pacing, the daily cap, pauses after a refusal (pure, tested) |
+| `src/engine.ts` | One search (limits, store tab, config parsing, sharing), and help rounds |
+| `src/limits.ts` | Pacing, the daily cap, pauses after a refusal, the help budget (pure, tested) |
 | `src/store-tab.ts` | Runs a fetch inside a normal tab of the store |
 | `src/configs.ts` | Downloads and validates store configs |
 | `src/options.ts`, `static/options.html` | Settings, today's counts, last 100 requests |

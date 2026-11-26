@@ -13,6 +13,7 @@
       td, th { text-align: left; padding: 4px 8px 4px 0; border-bottom: 1px solid #8884; }
       #log { font: 12px ui-monospace, monospace; white-space: pre-wrap; opacity: 0.85; max-height: 320px; overflow: auto; }
       button { margin-top: 12px; }
+      button.small { margin: 0 0 0 4px; font-size: 12px; }
     </style>
   </head>
   <body>
@@ -28,17 +29,19 @@
     <input id="apiBase" type="text" />
     <p class="hint">Where the app's server runs. For now that's this computer.</p>
 
-    <label for="token">Contributor token (optional)</label>
-    <input id="token" type="password" autocomplete="off" />
+    <label>Account</label>
+    <p id="account"></p>
     <p class="hint">
-      With a token, prices this browser sees are shared with other Basketwise shoppers (prices, sizes and names
-      only). Make one with <code>pnpm contributor:add "My laptop"</code>. Leave it empty to keep them to yourself.
+      Sign in to the Basketwise web app and click "Link this browser". Once linked, prices this browser sees
+      are shared with other Basketwise shoppers (prices, sizes and names only, never your store accounts).
+      Not linked, nothing is shared. <button id="unlink" class="small">Unlink</button>
     </p>
 
     <label><input id="helpOthers" type="checkbox" /> Also refresh a few items other shoppers track</label>
     <p class="hint">
-      Off unless you turn it on. At most 20 items per store per day, using your internet connection. Not active
-      yet: it starts once shared tasks exist.
+      Off unless you turn it on. After you check your own list, this browser refreshes up to 5 stale items
+      other shoppers track, at most 20 per store per day, using your internet connection. It never uses the
+      last 20 of the day's 60 requests, which stay for your own list. Needs a linked account.
     </p>
 
     <button id="save">Save</button> <span id="saved"></span>
@@ -55,6 +58,12 @@
     <h2>Developers</h2>
     <p class="hint">For <code>pnpm try-list</code> and <code>pnpm collector</code> on this computer.</p>
     <button id="collector">Open the developer collector tab</button>
+    <label for="token">Developer token</label>
+    <input id="token" type="password" autocomplete="off" />
+    <p class="hint">
+      Only for testing without an account: a token from <code>pnpm contributor:add "My laptop"</code>. Linking
+      from the web app sets this for you. Click Save above after changing it.
+    </p>
 
     <script type="module" src="options.js"></script>
   </body>

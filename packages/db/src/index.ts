@@ -4,6 +4,7 @@ import type { MatchResult, Product, StoreInfo } from "@app/shared";
 export * from "./checks.ts";
 export * from "./prices.ts";
 export * from "./migrations.ts";
+export * from "./accounts.ts";
 
 export type Sql = postgres.Sql;
 
@@ -20,9 +21,14 @@ export async function upsertStoreLocation(sql: Sql, store: StoreInfo, postalCode
   return Number(row!.id); // bigserial comes back as a string
 }
 
-export async function createUserItem(sql: Sql, item: { text: string; brand?: string; notes?: string }): Promise<number> {
+export async function createUserItem(
+  sql: Sql,
+  item: { text: string; brand?: string; notes?: string },
+  userId: number | null = null,
+): Promise<number> {
   const [row] = await sql<{ id: number }[]>`
-    INSERT INTO user_items (text, brand, notes) VALUES (${item.text}, ${item.brand ?? null}, ${item.notes ?? null})
+    INSERT INTO user_items (text, brand, notes, user_id)
+    VALUES (${item.text}, ${item.brand ?? null}, ${item.notes ?? null}, ${userId})
     RETURNING id`;
   return Number(row!.id);
 }
@@ -39,10 +45,24 @@ export async function saveMatch(sql: Sql, userItemId: number, r: MatchResult, id
       status = 'proposed', confirmed_product_id = NULL, confirmed_at = NULL`;
 }
 
-/** The user picked a product (or said none of them). Never set by the matcher itself. */
-export async function confirmMatch(sql: Sql, userItemId: number, storeId: string, productId: number | null): Promise<void> {
-  await sql`
-    UPDATE item_matches
+/**
+ * The user picked a product (or said none of them). Never set by the matcher itself.
+ * Only the owner of the list line can confirm it, and only a product that was offered.
+ * Returns false when nothing matched.
+ */
+export async function confirmMatch(
+  sql: Sql,
+  userId: number,
+  userItemId: number,
+  storeId: string,
+  productId: number | null,
+): Promise<boolean> {
+  const rows = await sql`
+    UPDATE item_matches m
     SET status = ${productId ? "confirmed" : "rejected"}, confirmed_product_id = ${productId}, confirmed_at = now()
-    WHERE user_item_id = ${userItemId} AND store_id = ${storeId}`;
+    FROM user_items i
+    WHERE m.user_item_id = ${userItemId} AND m.store_id = ${storeId}
+      AND i.id = m.user_item_id AND i.user_id = ${userId}
+      AND (${productId}::bigint IS NULL OR ${productId}::bigint = ANY(m.proposed || m.alternatives))`;
+  return rows.count > 0;
 }

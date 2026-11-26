@@ -2,7 +2,7 @@
 
 Find the cheapest way to buy **exactly** what's on your grocery list across the online stores near you. It never swaps in a substitute without asking. When a store doesn't have the exact item, Basketwise says so.
 
-Status: first milestone. Save-On-Foods and Real Canadian Superstore adapters, the matcher, and a test run of a real list. Loblaws already works through the Superstore adapter (same PC Express platform).
+Status: milestone 4 of the [plan](docs/decisions.md). Save-On-Foods, Real Canadian Superstore and Loblaws configs, the matcher, the shared price cache, the Chrome extension, and accounts with magic-link sign-in.
 
 ## How it works
 
@@ -43,9 +43,13 @@ pnpm collector    # terminal 1: does the store searches
 pnpm api          # terminal 2: http://127.0.0.1:3001
 pnpm web          # terminal 3: http://localhost:5173
 
-# A token for anything that sends prices to the shared cache over HTTP (POST /api/prices).
+# Sign in at http://localhost:5173. With AUTH_DEV=1 (the default in .env.example) you type
+# any email and you're in; set SUPABASE_URL and SUPABASE_ANON_KEY for real magic links.
+# Then click "Link this browser" so the extension shares prices as your account.
+
+# A developer token, only for scripts that send prices over HTTP (POST /api/prices) without an account.
 # The collector worker doesn't need one: it writes as "local collector".
-pnpm contributor:add "Mo's Mac" collector
+pnpm contributor:add "Mo's Mac"
 
 # Database tests run against a throwaway database, which they empty first:
 createdb -h localhost -p 5433 -U app bwtest
@@ -54,9 +58,12 @@ TEST_DATABASE_URL=postgres://app:app@localhost:5433/bwtest pnpm test
 
 ### The shared price cache
 
-Every price enters the cache as a **contribution** from a named contributor: the local collector today, and shoppers' extensions later. A contribution is checked before it becomes a price (`packages/db/src/checks.ts`):
+Every price enters the cache as a **contribution**: from a shopper's extension linked to their account, or from the local collector. A contribution is checked before it becomes a price (`packages/db/src/checks.ts`):
 - it must be positive, under $2,000, fetched in the last 48 hours, and not in the future;
-- a change of more than 50% from the last price is held until a *different* contributor sends the same price, within 2%.
+- a change of more than 50% from the last price is held until a *different account* sends the same price, within 2%;
+- an account can send at most 3,000 products a day, and an extension can't rename or resize a product.
+
+Shoppers who turn on "help others" in the extension also refresh a few stale items other people confirmed: at most 20 per store per day, only after their own check (`GET /api/tasks`).
 
 `GET /api/prices` returns the latest accepted price with its time. Prices older than 48 hours come back marked `stale`, and the app shows them as "may be out of date".
 
@@ -83,7 +90,7 @@ Nothing is tied to one city. A location is a postal code plus each retailer's st
 | `packages/db` | Plain-SQL migrations and small query helpers (postgres.js) |
 | `apps/collector` | `try-list` and `store-search` CLIs, plus the queue worker |
 | `apps/extension` | Chrome extension: the engine that runs store configs in the shopper's browser, with pacing, daily caps and a request log (built with esbuild into `dist/`) |
-| `apps/api` | Fastify API: queue a match, read it, confirm a product |
+| `apps/api` | Fastify API: sign-in checks, linked extensions, matching steps, confirming, the shared price cache, help tasks |
 | `apps/web` | Vue 3 + Vite PWA: type an item, confirm the exact product per store |
 | `data/test-list.json` | The test list the matcher must get right |
 | `docs/decisions.md` | Design choices and the open questions |
