@@ -34,3 +34,17 @@ What we do about it:
 - Search results are cached for 24 h, searches are spaced out (Save-On 1.5 s, PC Express 9 s), and matching stops once a good match turns up.
 - At the first 403/429 from a store, every search to that platform pauses for 12 h, and the pause survives restarts. Superstore and Loblaws pause together.
 - Open question: keep search volume per store far below what one shopper browsing would do. This means one run of a list per day at most, plus sharing cached prices across users when there are several.
+
+## Shopper-powered collection (decided by Mo, 2026-11-26)
+
+The long-term plan is in the [plan doc](https://claude.ai/artifact/HQhJ5SHDgJSjqwuMwMqd8E):
+- The PWA is the app.
+- Shoppers' own Chrome extensions fetch prices into a shared cache, and phone users read it.
+- The Claude judge stays on the server.
+
+Milestone 1 (this branch) makes stores data, not code:
+- Each store is a JSON config in `packages/store-config/configs`: its search URL template, where the result list is, and a path plus fixed transform steps for each field.
+- One interpreter (`parseSearch`) runs any config. `ConfigAdapter` uses it in Node, and the extension will bundle the same file. Manifest V3 forbids running downloaded code, so configs can only name steps from a fixed list, and the schema rejects anything else.
+- The hand-written Save-On and PC Express parsers, and the Playwright fallback (which the stores blocked anyway), are removed. Their tests now run against the configs.
+- A store's `minIntervalMs` in its config is a floor: env settings can widen the gap but not shrink it.
+- Helping refresh other people's items is opt-in, capped at 20 items per store per day (decided by Mo, 2026-11-26).

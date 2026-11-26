@@ -1,0 +1,110 @@
+{
+  "version": 1,
+  "store": "superstore",
+  "name": "Real Canadian Superstore",
+  "origin": "https://www.realcanadiansuperstore.ca",
+  "search": {
+    "kind": "next-data",
+    "url": "https://www.realcanadiansuperstore.ca/en/search?search-bar={$query}&storeId={$storeId}"
+  },
+  "blockedStatuses": [
+    403,
+    429
+  ],
+  "minIntervalMs": 9000,
+  "items": {
+    "deep": "productTiles",
+    "unique": "productId"
+  },
+  "fields": {
+    "storeProductId": {
+      "path": "productId"
+    },
+    "name": {
+      "join": [
+        {
+          "path": "brand"
+        },
+        {
+          "path": "title"
+        }
+      ]
+    },
+    "brand": {
+      "path": "brand"
+    },
+    "price": {
+      "path": "pricing.price",
+      "pipe": [
+        "money"
+      ]
+    },
+    "regularPrice": {
+      "path": "pricing.wasPrice",
+      "pipe": [
+        "money"
+      ]
+    },
+    "sizeText": {
+      "path": "packageSizing",
+      "pipe": [
+        {
+          "split": ",",
+          "take": "first"
+        }
+      ]
+    },
+    "sizeFallback": {
+      "path": "title"
+    },
+    "unitPriceText": {
+      "path": "packageSizing",
+      "pipe": [
+        {
+          "split": ",",
+          "take": "rest",
+          "joinWith": ", "
+        }
+      ]
+    },
+    "inStock": {
+      "first": [
+        {
+          "path": "inventoryIndicator.indicatorId"
+        },
+        {
+          "path": "inventoryIndicator.text"
+        }
+      ],
+      "pipe": [
+        {
+          "test": "out",
+          "flags": "i",
+          "negate": true
+        }
+      ]
+    },
+    "sponsored": {
+      "path": "isSponsored",
+      "pipe": [
+        "isTrue"
+      ]
+    },
+    "url": {
+      "path": "link",
+      "pipe": [
+        "url"
+      ]
+    },
+    "imageUrl": {
+      "first": [
+        {
+          "path": "productImage[0].smallUrl"
+        },
+        {
+          "path": "productImage[0].thumbnailUrl"
+        }
+      ]
+    }
+  }
+}

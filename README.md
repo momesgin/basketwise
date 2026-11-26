@@ -60,7 +60,8 @@ Nothing is tied to one city. A location is a postal code plus each retailer's st
 | Path | What |
 |---|---|
 | `packages/shared` | Types (`Product`, `ListItem`, `MatchResult`), size parsing, locations, app name |
-| `packages/adapters` | One adapter per store, all with `search(query)`, plus the local bridge to the extension |
+| `packages/store-config` | One JSON config per store (where to fetch, where each field sits) and the interpreter that reads it. Data only, so the extension can download configs without a store review |
+| `packages/adapters` | `ConfigAdapter` (runs any store config), the polite wrapper (cache, pacing, block pause), and the local bridge to the extension |
 | `packages/matcher` | Query building, candidate scoring, the judges, and the code-level guards |
 | `packages/db` | Plain-SQL migrations and small query helpers (postgres.js) |
 | `apps/collector` | `try-list` and `store-search` CLIs, plus the queue worker |

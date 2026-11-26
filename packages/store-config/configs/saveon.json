@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "store": "saveon",
+  "name": "Save-On-Foods",
+  "origin": "https://www.saveonfoods.com",
+  "search": {
+    "kind": "json",
+    "url": "https://storefrontgateway.saveonfoods.com/api/stores/{$storeId}/search?q={$query}&take={$limit}"
+  },
+  "blockedStatuses": [403, 429],
+  "minIntervalMs": 1500,
+  "items": { "path": "items", "skipIf": [{ "path": "isValid", "equals": false }] },
+  "fields": {
+    "storeProductId": { "path": "productId" },
+    "name": { "path": "name", "pipe": [{ "replace": "\\s+-\\s+", "with": " " }, "trim"] },
+    "brand": { "path": "brand" },
+    "price": { "path": "priceNumeric", "pipe": ["number"] },
+    "regularPrice": { "path": "wasPriceNumeric", "pipe": ["number"] },
+    "sizeText": { "template": "{unitOfSize.size} {unitOfSize.abbreviation}" },
+    "sizeFallback": { "path": "name" },
+    "category": { "path": "defaultCategory[0].category" },
+    "unitPriceText": { "path": "pricePerUnit" },
+    "upc": { "path": "productId", "pipe": [{ "match": "^\\d{8,14}$" }, { "replace": "^0+(?=\\d{8,})", "with": "" }] },
+    "inStock": { "path": "available", "pipe": ["boolean"] },
+    "sponsored": { "const": false },
+    "url": { "template": "https://www.saveonfoods.com/sm/delivery/rsid/{$storeId}/product/{name|slug}-id-{productId}" },
+    "imageUrl": { "path": "image.default" }
+  }
+}

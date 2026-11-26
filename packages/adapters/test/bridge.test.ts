@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { ExtensionBridge } from "../src/bridge.ts";
-import { SaveOnAdapter } from "../src/saveon.ts";
+import { BUILTIN_CONFIGS } from "@app/store-config";
+import { ConfigAdapter } from "../src/config-adapter.ts";
 
 const EXT = { origin: "chrome-extension://abc", "x-basketwise": "1" };
 let bridge: ExtensionBridge | null = null;
@@ -32,7 +33,7 @@ describe("ExtensionBridge", () => {
   it("runs a Save-On search through the extension", async () => {
     bridge = new ExtensionBridge(3913);
     await bridge.start();
-    const adapter = new SaveOnAdapter("937", "Cambie", bridge);
+    const adapter = new ConfigAdapter(BUILTIN_CONFIGS.saveon, "937", "Cambie", bridge);
     const [products, task] = await Promise.all([
       adapter.search("lavazza rossa"),
       fakeExtension(3913, () => ({
@@ -49,7 +50,7 @@ describe("ExtensionBridge", () => {
   it("reports a block seen in the browser", async () => {
     bridge = new ExtensionBridge(3914);
     await bridge.start();
-    const adapter = new SaveOnAdapter("937", undefined, bridge);
+    const adapter = new ConfigAdapter(BUILTIN_CONFIGS.saveon, "937", undefined, bridge);
     const [result] = await Promise.allSettled([
       adapter.search("x"),
       fakeExtension(3914, () => ({ ok: false, status: 403, error: "HTTP 403" })),

@@ -3,13 +3,12 @@ import { ExtensionBridge } from "@app/adapters";
 /**
  * How adapters reach the stores. COLLECT_VIA=extension (default) runs every
  * store request inside your own Chrome through the Basketwise extension;
- * COLLECT_VIA=direct uses plain fetch / Playwright, which the stores currently block.
+ * COLLECT_VIA=direct uses plain fetch, which the stores currently block.
  */
-export async function openTransport(opts: { headed?: boolean } = {}) {
+export async function openTransport() {
   const via = process.env.COLLECT_VIA ?? "extension";
-  const headless = opts.headed ? false : process.env.PCX_HEADLESS !== "false";
   if (via === "direct") {
-    return { adapterOpts: { headless }, close: async () => {} };
+    return { adapterOpts: {}, close: async () => {} };
   }
   if (via !== "extension") throw new Error(`Unknown COLLECT_VIA "${via}". Use extension or direct.`);
 
@@ -19,5 +18,5 @@ export async function openTransport(opts: { headed?: boolean } = {}) {
   console.log("  In Chrome: click the Basketwise icon to open its collector tab, and leave it open.\n");
   await bridge.waitForExtension();
   console.log("Extension connected.\n");
-  return { adapterOpts: { headless, bridge }, close: () => bridge.stop() };
+  return { adapterOpts: { bridge }, close: () => bridge.stop() };
 }
