@@ -1,13 +1,14 @@
 /**
  * The collector worker. Runs where store sites answer normally (your Mac), takes
  * "match-item" jobs from the Postgres queue (pg-boss, no Redis), searches each
- * store, asks the judge, and saves products, price snapshots and the proposal.
+ * store, asks the judge, and saves the products and the proposal. Prices go into
+ * the shared cache as contributions from "local collector", checked like any other.
  * It never confirms a match: only the user does that, through the API.
  *
  *   pnpm collector
  */
 import { createAdapters } from "@app/adapters";
-import { connect, createUserItem, saveMatch, saveProducts, upsertStoreLocation } from "@app/db";
+import { connect, contributePrices, createUserItem, ensureContributor, saveMatch, upsertStoreLocation } from "@app/db";
 import { createJudge, matchItemAtStore } from "@app/matcher";
 import { resolveLocation, type ListItem, type MatchResult, type Product, type StoreId } from "@app/shared";
 import { PgBoss } from "pg-boss";
@@ -30,6 +31,7 @@ await boss.start();
 await boss.createQueue(MATCH_QUEUE);
 
 const location = resolveLocation();
+const contributorId = await ensureContributor(sql, "collector", "local collector");
 const judge = createJudge();
 const defaultStores = (process.env.STORES ?? "saveon,superstore").split(",") as StoreId[];
 // One set of adapters for the worker's lifetime, so the browser profile stays warm.
@@ -48,7 +50,7 @@ await boss.work<MatchJob, { userItemId: number; results: SlimResult[] }>(MATCH_Q
   for (const adapter of adapters.filter((a) => wanted.includes(a.info.id))) {
     const r = await matchItemAtStore(item, adapter, judge);
     const locId = await upsertStoreLocation(sql, adapter.info, location.postalCode);
-    const ids = await saveProducts(sql, locId, [...r.matches, ...r.alternatives]);
+    const { ids } = await contributePrices(sql, contributorId, locId, [...r.matches, ...r.alternatives]);
     await saveMatch(sql, userItemId, r, ids);
     // Raw store payloads stay in the database; the job output carries product ids for confirming.
     const slim = (p: Product): SlimProduct => {

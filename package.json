@@ -4,7 +4,9 @@
   "description": "Find the cheapest exact-match grocery basket across online grocery stores.",
   "type": "module",
   "packageManager": "pnpm@10.28.0",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
@@ -15,7 +17,8 @@
     "try-list": "pnpm --filter @app/collector try-list",
     "collector": "pnpm --filter @app/collector start",
     "api": "pnpm --filter @app/api dev",
-    "web": "pnpm --filter @app/web dev"
+    "web": "pnpm --filter @app/web dev",
+    "contributor:add": "pnpm --filter @app/db contributor:add"
   },
   "devDependencies": {
     "@types/node": "^22.19.0",

@@ -48,3 +48,14 @@ Milestone 1 (this branch) makes stores data, not code:
 - The hand-written Save-On and PC Express parsers, and the Playwright fallback (which the stores blocked anyway), are removed. Their tests now run against the configs.
 - A store's `minIntervalMs` in its config is a floor: env settings can widen the gap but not shrink it.
 - Helping refresh other people's items is opt-in, capped at 20 items per store per day (decided by Mo, 2026-11-26).
+
+## Milestone 2: shared price cache (2026-11-26)
+
+- **Prices arrive as contributions.** New tables: `contributors` (a label and a hashed bearer token) and `contributions` (every price anyone sent, with its status: accepted, held or rejected, and why). `price_snapshots.contribution_id` records where each price came from.
+- **The checks are one pure function** (`checkPrice`), tested on its own and through the API:
+  - it rejects prices that are out of range, too old, or in the future;
+  - it holds a change of more than 50% until a different contributor sends the same price.
+- **No accounts yet.** Contributors use tokens made with `pnpm contributor:add`. Supabase magic-link sign-in (milestone 4) will issue them per shopper.
+- **The collector worker writes through the same path**, as "local collector", so its prices are checked like anyone else's.
+- **Stale means older than 48 hours.** A stale price is still shown, marked "may be out of date", and isn't counted in the cheapest basket.
+- **Open:** a contributor can also update a product's name and size. That's fine while every contributor is trusted. Before strangers contribute, name and size changes should go through the same hold.
