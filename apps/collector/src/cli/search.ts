@@ -3,7 +3,7 @@
  * adapter still works after a store changes its site.
  *
  *   pnpm store-search saveon "lavazza rossa"
- *   pnpm store-search superstore "a2 milk" --headed
+ *   pnpm store-search superstore "a2 milk"
  */
 import { parseArgs } from "node:util";
 import { createAdapters, SUPPORTED_STORES } from "@app/adapters";
@@ -13,18 +13,17 @@ import { openTransport } from "../transport.ts";
 const { positionals, values } = parseArgs({
   allowPositionals: true,
   options: {
-    headed: { type: "boolean", default: false },
     "no-cache": { type: "boolean", default: false },
     limit: { type: "string", default: "15" },
   },
 });
 const [store, ...words] = positionals;
 if (!store || !SUPPORTED_STORES.includes(store as StoreId) || words.length === 0) {
-  console.error(`Usage: pnpm store-search <${SUPPORTED_STORES.join("|")}> <query> [--headed] [--no-cache]`);
+  console.error(`Usage: pnpm store-search <${SUPPORTED_STORES.join("|")}> <query> [--no-cache]`);
   process.exit(1);
 }
 
-const transport = await openTransport({ headed: values.headed });
+const transport = await openTransport();
 const [adapter] = createAdapters([store as StoreId], resolveLocation(), { ...transport.adapterOpts, noCache: values["no-cache"] });
 if (!adapter) throw new Error(`No ${store} store configured for this location`);
 try {

@@ -7,6 +7,6 @@
   "scripts": { "typecheck": "tsc -p ." },
   "dependencies": {
     "@app/shared": "workspace:*",
-    "playwright": "^1.56.0"
+    "@app/store-config": "workspace:*"
   }
 }
